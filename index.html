@@ -87,7 +87,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="tip" hidden>ドラッグで見回す · 光るパネルや床の輪をクリック</div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-11-29b</div>
+  <div style="font-size:11px;opacity:.6">版 2026-11-29c</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -2682,21 +2682,28 @@ function curlFingers(sd,k,kIndex){for(const f of sd.fingers){const a=(f.thumb?.3
 function updatePlayer(dt){
   const P=PLAYER;if(!P.ok)return;
   const s=SPACES[space].seats[seatIdx],xr=renderer.xr.isPresenting;
-  const busy=robots.some(r=>r&&r.onLap&&r.onLap());
-  const show=P.on&&active&&!busy&&!(fade&&blackout.material.opacity>.95);
+  const lapR=robots.find(r=>r&&r.onLap&&r.onLap()&&r.vrm),lapW=lapR&&lapR.lapAmt?clamp((lapR.lapAmt()-.4)/.5,0,1):0;
+  const show=P.on&&active&&!(fade&&blackout.material.opacity>.95);
   P.holder.visible=show;for(const c of controllers)if(c.userData.body)c.userData.body.visible=!(show&&xr);
   if(!show)return;
   for(const b of P.animated)b.quaternion.copy(P.restQ.get(b));
   camera.updateWorldMatrix(true,false);const C=camera.getWorldPosition(new V3());
   const camF=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   const headYaw=Math.atan2(-camF.x,-camF.z),floorY=rig.position.y;
-  let yawT=xr?headYaw:s.yaw;
-  if(P.bodyYaw==null||!xr)P.bodyYaw=yawT;else{const df=Math.atan2(Math.sin(yawT-P.bodyYaw),Math.cos(yawT-P.bodyYaw));if(Math.abs(df)>.5)P.bodyYaw+=df*Math.min(1,dt*2.5);}
-  const F=fwdOf(P.bodyYaw),Rt=rightOf(P.bodyYaw);
+  const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  if(P.bodyYaw==null||P.seatKey!==space+seatIdx){P.bodyYaw=s.yaw;P.seatKey=space+seatIdx;}
+  if(lapW>0)P.bodyYaw+=wrapA(s.yaw-P.bodyYaw)*Math.min(1,dt*4);
+  let df=wrapA(headYaw-P.bodyYaw);
+  if(Math.abs(df)>1.15)P.bodyYaw+=wrapA(df-Math.sign(df)*1.15)*Math.min(1,dt*4);
+  df=wrapA(headYaw-P.bodyYaw);if(Math.abs(df)>1.55){P.bodyYaw=wrapA(headYaw-Math.sign(df)*1.55);df=Math.sign(df)*1.55;}
+  const twist=clamp(df,-1.2,1.2);
+  const F=fwdOf(P.bodyYaw),Rt=rightOf(P.bodyYaw),Ft=fwdOf(P.bodyYaw+twist);
   const eyeH=C.y-floorY,standing=xr?eyeH>1.45:(!!s.entry||(s.eye||1.32)>1.55);
   P.holder.rotation.set(0,P.bodyYaw+Math.PI,0);P.holder.position.set(0,0,0);P.holder.updateMatrixWorld(true);
+  {const ups=[P.B.spine,P.B.chest,P.B.upperChest].filter(Boolean),up=new V3(0,1,0);for(const b of ups){b.updateWorldMatrix(true,false);setBoneWorldQ(b,_q2.setFromAxisAngle(up,twist/ups.length).multiply(b.getWorldQuaternion(new THREE.Quaternion())));}
+   if(P.B.neck){P.B.neck.updateWorldMatrix(true,false);}}
   const H0=P.B.head.getWorldPosition(new V3());
-  const target=C.clone().addScaledVector(F,-.085);target.y-=.07;
+  const target=C.clone().addScaledVector(Ft,-.085);target.y-=.07;
   if(standing&&!xr)target.y=Math.max(target.y,H0.y);
   P.holder.position.copy(target.sub(H0));
   if(standing&&!xr)P.holder.position.y=floorY; // model's own height when standing on the desktop
@@ -2704,7 +2711,7 @@ function updatePlayer(dt){
   const rootQ=P.holder.getWorldQuaternion(new THREE.Quaternion()),down=new V3(0,-1,0);
   // legs: seated (thighs forward, shins down) or standing
   for(const l of P.legs){if(standing)continue;
-    const th=F.clone().multiplyScalar(Math.cos(.18)).add(new V3(0,-Math.sin(.18),0)).addScaledVector(Rt,-l.sd*.12);aimBone(l.U,l.L,th);
+    const th=F.clone().multiplyScalar(Math.cos(.18)).add(new V3(0,-Math.sin(.18),0)).addScaledVector(Rt,-l.sd*(.12+.3*lapW));aimBone(l.U,l.L,th);
     aimBone(l.L,l.F,down.clone().addScaledVector(F,-.12));if(l.T)aimBone(l.F,l.T,F.clone().add(new V3(0,-.25,0)));}
   // arms
   const tracked={};if(xr)for(const g of grips){if(g.userData.hand&&g.visible!==false){g.updateWorldMatrix(true,false);tracked[g.userData.hand]=g;}}
@@ -2712,7 +2719,12 @@ function updatePlayer(dt){
   const chest=(P.B.upperChest||P.B.chest||P.B.spine).getWorldPosition(new V3()),hip=P.B.hips.getWorldPosition(new V3());
   for(const sdName of ['left','right']){const sd=P.S[sdName],sg=sdName==='left'?1:-1;let tW,fW,pW,curl=.3,curlI=null;
     const g=tracked[sdName];
-    if(g){const gq=g.getWorldQuaternion(new THREE.Quaternion());fW=new V3(0,0,-1).applyQuaternion(gq);pW=new V3(sg,0,0).applyQuaternion(gq);
+    if(lapW>.01&&!g){const hb=lapR.vrm.humanoid,sp=(hb.getBoneNode('chest')||hb.getBoneNode('spine')).getWorldPosition(new V3());
+      const away=sp.clone().sub(C);away.y=0;away.normalize();const sideV=new V3(-away.z,0,away.x);
+      const hug=sp.clone().addScaledVector(away,.1).addScaledVector(sideV,-sg*.1);hug.y-=.04;
+      const rest=hip.clone().addScaledVector(F,.3).addScaledVector(Rt,-sg*.13);rest.y+=.13;
+      tW=rest.lerp(hug,lapW);fW=sideV.clone().multiplyScalar(sg).addScaledVector(away,.3).normalize();pW=away.clone().negate().lerp(down,1-lapW).normalize();curl=.45;}
+    else if(g){const gq=g.getWorldQuaternion(new THREE.Quaternion());fW=new V3(0,0,-1).applyQuaternion(gq);pW=new V3(sg,0,0).applyQuaternion(gq);
       tW=g.getWorldPosition(new V3()).addScaledVector(fW,-.07).addScaledVector(pW,-.02);
       const gp=g.userData.src&&g.userData.src.gamepad;if(gp){const sq=gp.buttons[1]?gp.buttons[1].value:0,tr=gp.buttons[0]?gp.buttons[0].value:0;curl=.25+sq*1.1;curlI=.2+tr*1.0;}}
     else{const onTable=surf!=null&&chest.y-surf<.6&&chest.y-surf>.05&&!standing;
@@ -2885,6 +2897,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     meet(other,dur){const ax=P.axis.x?'x':'z',to=other.g.position.clone();const dirAx=Math.sign(g.position[ax]-to[ax])||1;to[ax]+=dirAx*.85;to.y=P.home.y;
       plan([{t:'walk',to},{t:'faceRobot',r:other},{t:'talk',r:other,d:dur}]);},
     meetWait(other,dur){plan([{t:'wait',d:1.2},{t:'faceRobot',r:other},{t:'talk',r:other,d:dur+1}]);},
+    lapAmt(){return lapK;},
     onLap(){return lapK>.01||!!(act&&(act.t==='mount'||act.t==='lapStay'||act.t==='dismount'));},
     inEvent(){return lapK>.01||o._kiss!=null||!!(act&&(act.t==='mount'||act.t==='lapStay'||act.t==='dismount'));},
     kiss(){if(o._kiss!=null||o.char!=='yui')return;o._kiss=0;o._kf={};rcap(CHARS[o.char].staff[sp]+'「{shy}……{name}。ちょっとだけ、目を閉じて」',4);},
