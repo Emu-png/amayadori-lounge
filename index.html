@@ -93,7 +93,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <button id="menuToggle" type="button" hidden>メニューを隠す</button>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-11-29n</div>
+  <div style="font-size:11px;opacity:.6">版 2026-11-29p</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -157,6 +157,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.137.5/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.137.5/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.137.5/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@0.6.11/lib/three-vrm.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.137.5/examples/js/shaders/CopyShader.js"></script>
@@ -201,16 +202,67 @@ const glowSprite=(color,s,op)=>{const sp=new THREE.Sprite(new THREE.SpriteMateri
 
 /* ---------- street ---------- */
 (function(){
-  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
-  g.fillStyle='#16141f';g.fillRect(0,0,256,256);
-  for(let i=0;i<3000;i++){const v=Math.floor(rand(10,40));g.fillStyle=`rgb(${v},${v},${v+8})`;g.fillRect(rand(0,256),rand(0,256),2,2);}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,30);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,300),new THREE.MeshStandardMaterial({color:0x3a3650,map:t,roughness:.22,metalness:.65}));
-  ground.rotation.x=-Math.PI/2;scene.add(ground);
-  const curbM=new THREE.MeshStandardMaterial({color:0x24222e,roughness:.4,metalness:.4});
-  for(const s of [-1,1]){const curb=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,300),curbM);curb.position.set(s*6.8,.06,0);scene.add(curb);}
-  const dashM=new THREE.MeshBasicMaterial({color:0x2a8a96});
-  for(let z=-140;z<140;z+=6){const d=new THREE.Mesh(new THREE.PlaneGeometry(.15,2.4),dashM);d.rotation.x=-Math.PI/2;d.position.set(0,.01,z);scene.add(d);}
+  // ---- road: 11.2 m wide asphalt, one texture tile = 11.2 m x 11.2 m (painted lines, cracks, patches, puddles baked in)
+  const N=1024,RW=11.2,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
+  const ca=mk(),cr=mk(),cb=mk(),a=ca.getContext('2d'),r=cr.getContext('2d'),b=cb.getContext('2d'),R=Math.random,px=m=>m/RW*N;
+  a.fillStyle='#24232a';a.fillRect(0,0,N,N);r.fillStyle='#9a9a9a';r.fillRect(0,0,N,N);b.fillStyle='#808080';b.fillRect(0,0,N,N);
+  for(let i=0;i<60000;i++){const x=R()*N,y=R()*N,v=R(),s=1+R()*2;a.fillStyle=`rgba(${v<.5?'0,0,0':'200,200,210'},${R()*.18})`;a.fillRect(x,y,s,s);b.fillStyle=`rgba(${v<.5?'0,0,0':'255,255,255'},${.25+R()*.4})`;b.fillRect(x,y,s,s);}
+  for(let i=0;i<30;i++){const x=R()*N,y=R()*N,rr=40+R()*180,gd=a.createRadialGradient(x,y,0,x,y,rr);gd.addColorStop(0,R()<.5?'rgba(0,0,0,.18)':'rgba(255,255,255,.04)');gd.addColorStop(1,'rgba(0,0,0,0)');a.fillStyle=gd;a.fillRect(x-rr,y-rr,rr*2,rr*2);}
+  // tyre tracks (slightly polished, darker)
+  for(const lx of [2.0,3.6,7.6,9.2]){const x=px(lx);const gd=a.createLinearGradient(x-30,0,x+30,0);gd.addColorStop(0,'rgba(0,0,0,0)');gd.addColorStop(.5,'rgba(0,0,0,.16)');gd.addColorStop(1,'rgba(0,0,0,0)');a.fillStyle=gd;a.fillRect(x-30,0,60,N);
+    const gr2=r.createLinearGradient(x-30,0,x+30,0);gr2.addColorStop(0,'rgba(0,0,0,0)');gr2.addColorStop(.5,'rgba(0,0,0,.18)');gr2.addColorStop(1,'rgba(0,0,0,0)');r.fillStyle=gr2;r.fillRect(x-30,0,60,N);}
+  // patch repairs (rectangles of newer, darker asphalt with a seam)
+  for(let i=0;i<4;i++){const w=px(.8+R()*2),h=px(.6+R()*2.5),x=R()*(N-w),y=R()*(N-h);a.fillStyle='rgba(8,8,12,.45)';a.fillRect(x,y,w,h);a.strokeStyle='rgba(0,0,0,.6)';a.lineWidth=2;a.strokeRect(x,y,w,h);b.strokeStyle='#505050';b.lineWidth=3;b.strokeRect(x,y,w,h);}
+  // cracks
+  const crack=(x,y,n)=>{a.strokeStyle='rgba(0,0,0,.65)';b.strokeStyle='#303030';for(const cx of [a,b]){cx.lineWidth=1.3;cx.beginPath();cx.moveTo(x,y);}let ang=R()*6.28;
+    for(let k=0;k<n;k++){ang+=(R()-.5)*1.1;x+=Math.cos(ang)*(6+R()*10);y+=Math.sin(ang)*(6+R()*10);for(const cx of [a,b])cx.lineTo(x,y);if(R()<.08)crack(x,y,n/3|0);}for(const cx of [a,b])cx.stroke();};
+  for(let i=0;i<14;i++)crack(R()*N,R()*N,20+R()*40|0);
+  // worn white centre dashes (3 m paint, 3 m gap -> 2 per tile) and edge lines
+  const paint=(x,y,w,h)=>{a.fillStyle='rgba(225,225,215,.82)';a.fillRect(x,y,w,h);r.fillStyle='rgba(150,150,150,1)';r.fillRect(x,y,w,h);b.fillStyle='rgba(150,150,150,1)';b.fillRect(x,y,w,h);
+    for(let i=0;i<w*h/6;i++){a.fillStyle=`rgba(36,35,42,${.4+R()*.6})`;a.fillRect(x+R()*w,y+R()*h,1+R()*3,1+R()*3);}};
+  for(const y0 of [0,px(5.6)])paint(px(RW/2)-px(.075),y0+px(.3),px(.15),px(3));
+  for(const ex of [.25,RW-.4])paint(px(ex),0,px(.15),N);
+  // puddles: dark, very smooth (mirror the neon), with soft edges
+  for(let i=0;i<9;i++){const x=R()*N,y=R()*N,rx=px(.4+R()*1.6),ry=rx*(.4+R()*.5),rot=R()*3;
+    for(const [cx,inner,outer] of [[a,'rgba(6,6,10,.55)','rgba(6,6,10,0)'],[r,'rgba(8,8,8,1)','rgba(8,8,8,0)']]){cx.save();cx.translate(x,y);cx.rotate(rot);cx.scale(1,ry/rx);const g=cx.createRadialGradient(0,0,rx*.4,0,0,rx);g.addColorStop(0,inner);g.addColorStop(1,outer);cx.fillStyle=g;cx.beginPath();cx.arc(0,0,rx,0,7);cx.fill();cx.restore();}}
+  const T=(c,ry)=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,ry);t.anisotropy=8;return t;};
+  const LEN=300,rep=LEN/RW;
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(RW,LEN),new THREE.MeshStandardMaterial({map:T(ca,rep),roughnessMap:T(cr,rep),bumpMap:T(cb,rep),bumpScale:.012,roughness:.85,metalness:.35,envMapIntensity:1.4}));
+  road.rotation.x=-Math.PI/2;road.position.y=.002;scene.add(road);
+  const under=new THREE.Mesh(new THREE.PlaneGeometry(80,300),new THREE.MeshStandardMaterial({color:0x14131a,roughness:.6}));under.rotation.x=-Math.PI/2;scene.add(under);
+  // ---- crosswalk decals
+  {const c=document.createElement('canvas');c.width=1024;c.height=256;const g=c.getContext('2d');g.clearRect(0,0,1024,256);
+    for(let x=24;x<1000;x+=82){g.fillStyle='rgba(222,222,212,.8)';g.fillRect(x,10,46,236);g.globalCompositeOperation='destination-out';for(let i=0;i<140;i++){g.fillStyle=`rgba(0,0,0,${.3+R()*.5})`;g.fillRect(x+R()*46,10+R()*236,1+R()*2,1+R()*2);}for(let i=0;i<6;i++){g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x,10+R()*236,46,2+R()*5);}g.globalCompositeOperation='source-over';}
+    const t=new THREE.CanvasTexture(c);t.anisotropy=8;const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.6,metalness:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+    for(const z of [-5,24]){const cw=new THREE.Mesh(new THREE.PlaneGeometry(RW-.8,3),m);cw.rotation.x=-Math.PI/2;cw.position.set(0,.006,z);scene.add(cw);}}
+  // ---- manhole covers
+  {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#2c2b30';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.strokeStyle='#18171b';g.lineWidth=4;g.stroke();
+    g.strokeStyle='rgba(120,120,130,.45)';g.lineWidth=2;for(let k=0;k<12;k++){const a2=k/12*6.28;g.beginPath();g.moveTo(64+Math.cos(a2)*14,64+Math.sin(a2)*14);g.lineTo(64+Math.cos(a2)*56,64+Math.sin(a2)*56);g.stroke();}
+    for(const rr of [20,36,52]){g.beginPath();g.arc(64,64,rr,0,7);g.stroke();}
+    const t=new THREE.CanvasTexture(c);const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.35,metalness:.8,polygonOffset:true,polygonOffsetFactor:-2});
+    for(const [x,z] of [[-1.8,-14],[2.2,9],[-2.6,38],[1.5,-40]]){const mh=new THREE.Mesh(new THREE.CircleGeometry(.36,32),m);mh.rotation.x=-Math.PI/2;mh.position.set(x,.007,z);scene.add(mh);}}
+  // ---- sidewalks: 30 cm pavers with colour variation + yellow tactile strip, granite kerb, gutter grates
+  const SW=2.25,NS=512;
+  const cs=document.createElement('canvas');cs.width=NS;cs.height=NS;const s=cs.getContext('2d');const csb=document.createElement('canvas');csb.width=csb.height=NS;const sb=csb.getContext('2d');
+  const cell=NS/8; // 8 pavers across 2.4 m
+  s.fillStyle='#3e3c42';s.fillRect(0,0,NS,NS);sb.fillStyle='#606060';sb.fillRect(0,0,NS,NS);
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){const v=58+R()*22|0,warm=R()*6|0;s.fillStyle=`rgb(${v+warm},${v},${v+4})`;s.fillRect(i*cell+2,j*cell+2,cell-4,cell-4);sb.fillStyle=`rgb(${150+R()*20|0},${150+R()*20|0},${150+R()*20|0})`;sb.fillRect(i*cell+2,j*cell+2,cell-4,cell-4);
+    for(let k=0;k<120;k++){s.fillStyle=`rgba(${R()<.5?'0,0,0':'255,255,255'},${R()*.12})`;s.fillRect(i*cell+R()*cell,j*cell+R()*cell,1.5,1.5);}
+    if(R()<.12){s.fillStyle='rgba(0,0,0,.25)';s.beginPath();s.arc(i*cell+R()*cell,j*cell+R()*cell,6+R()*14,0,7);s.fill();}}
+  // tactile strip in the 3rd paver column from the kerb (both edges get mirrored by the per-side UV flip)
+  for(let j=0;j<8;j++){const x0=1*cell+2,y0=j*cell+2,w=cell-4;s.fillStyle='#8a7232';s.fillRect(x0,y0,w,w);
+    for(let k=0;k<4;k++){s.fillStyle='rgba(255,220,120,.2)';s.fillRect(x0+6,y0+6+k*(w-12)/4,w-12,4);sb.fillStyle='#d8d8d8';sb.fillRect(x0+6,y0+6+k*(w-12)/4,w-12,4);}}
+  const swRep=LEN/SW;const swMap=new THREE.CanvasTexture(cs),swBump=new THREE.CanvasTexture(csb);for(const t of [swMap,swBump]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,swRep);t.anisotropy=8;}
+  const swM=new THREE.MeshStandardMaterial({map:swMap,bumpMap:swBump,bumpScale:.01,roughness:.55,metalness:.15,envMapIntensity:1.1});
+  const kerbM=new THREE.MeshStandardMaterial({color:0x6a6870,roughness:.5,metalness:.1});
+  for(const sd of [-1,1]){
+    const top=new THREE.Mesh(new THREE.PlaneGeometry(SW,LEN),swM);top.rotation.x=-Math.PI/2;top.position.set(sd*(RW/2+SW/2+.1),.12,0);if(sd<0)top.rotation.z=Math.PI;scene.add(top);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(SW,.12,LEN),new THREE.MeshStandardMaterial({color:0x2a2930,roughness:.8}));body.position.set(sd*(RW/2+SW/2+.1),.058,0);scene.add(body);
+    const kerb=slab(.2,LEN,.135,.02,kerbM,.01);kerb.position.set(sd*(RW/2+.1),0,0);scene.add(kerb);}
+  // gutter grates
+  {const c=document.createElement('canvas');c.width=128;c.height=64;const g=c.getContext('2d');g.fillStyle='#1d1c21';g.fillRect(0,0,128,64);g.fillStyle='#050507';for(let x=8;x<124;x+=10)g.fillRect(x,6,5,52);
+    const t=new THREE.CanvasTexture(c);const m=new THREE.MeshStandardMaterial({map:t,roughness:.4,metalness:.75,polygonOffset:true,polygonOffsetFactor:-2});
+    for(const sd of [-1,1])for(let z=-140;z<=140;z+=10){const gr=new THREE.Mesh(new THREE.PlaneGeometry(.32,.7),m);gr.rotation.x=-Math.PI/2;gr.position.set(sd*(RW/2-.2),.006,z+(sd>0?5:0));scene.add(gr);}}
   const lc=[0x3ef2ff,0xff2e88,0x9d5cff,0x3ef2ff];
   [[-4.5,-20],[4.5,-2],[-4.5,14],[4.5,-50]].forEach(([x,z],i)=>{const l=new THREE.PointLight(lc[i],1.6,12,1);l.position.set(x,4,z);scene.add(l);});
 })();
@@ -451,27 +503,7 @@ const cars=[];
   }
 })();
 
-const walkers=[];
-(function(){
-  const bodyG=new THREE.CylinderGeometry(.2,.27,1.15,8),headG=new THREE.SphereGeometry(.14,10,8),legG=new THREE.BoxGeometry(.1,.55,.12);
-  const umbG=new THREE.ConeGeometry(.62,.25,12,1,true),rimG=new THREE.TorusGeometry(.62,.015,4,24),visorG=new THREE.BoxGeometry(.2,.04,.05);
-  const coatMs=[0x2b2338,0x1d2a33,0x3a1f2a,0x262626,0x33304a].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.5,metalness:.3}));
-  const skinMs=[0xd9b08c,0xa8754f,0xf0cfb0,0x6e4a33,0xb7c7d6].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.6}));
-  const umbM=new THREE.MeshStandardMaterial({color:0x14121c,transparent:true,opacity:.85,side:THREE.DoubleSide});
-  const rimMs=NEON.map(c=>new THREE.MeshBasicMaterial({color:c}));const darkM=new THREE.MeshBasicMaterial({color:0x111111});
-  for(let i=0;i<34;i++){
-    const g=new THREE.Group();
-    const body=new THREE.Mesh(bodyG,pick(coatMs));body.position.y=1.08;g.add(body);
-    const legs=[-.09,.09].map(x=>{const l=new THREE.Mesh(legG,darkM);l.position.set(x,.3,0);g.add(l);return l;});
-    const head=new THREE.Mesh(headG,pick(skinMs));head.position.y=1.8;g.add(head);
-    const rimM=pick(rimMs);
-    if(Math.random()<.75){const u=new THREE.Mesh(umbG,umbM);u.position.y=2.2;g.add(u);const r=new THREE.Mesh(rimG,rimM);r.rotation.x=Math.PI/2;r.position.y=2.08;g.add(r);}
-    else{const v=new THREE.Mesh(visorG,rimM);v.position.set(0,1.82,.13);g.add(v);}
-    const side=Math.random()<.6?1:-1,dir=Math.random()<.5?-1:1;
-    g.position.set(side*rand(5.4,6.6),0,rand(-60,60));g.rotation.y=dir>0?0:Math.PI;
-    scene.add(g);walkers.push({g,legs,dir,speed:rand(.7,1.3),phase:rand(0,6)});
-  }
-})();
+const walkers=[]; // (old capsule pedestrians removed; silhouettes are loaded from peds.glb)
 
 /* rain */
 const RAIN=4200,rainPos=new Float32Array(RAIN*6),rainCol=new Float32Array(RAIN*6),rainSpd=new Float32Array(RAIN),rainLen=new Float32Array(RAIN);let rainHole=false;
@@ -2006,7 +2038,7 @@ const STAGE_UP={
   5:'{shy}……好きです、{name}。この雨が止まなくても、あなたが来てくれるなら、それでいいなって'};
 function stageUpEvent(){if(!pendingStageUp)return;const c=pendingStageUp.c,st=pendingStageUp.st;pendingStageUp=0;setFocus(c);
   addMemory('stage'+st,['','','常連さんになった','気になる人になった','特別な人になった','恋人になった'][st]);
-  if(!LOVE.letters.includes(st)){LOVE.letters.push(st);LOVE.unread.push(st);saveLove();setTimeout(()=>{if(active){setFocus(c);caption(staffName()+'「{shy}……あ、あの。カウンターに置いたもの、あとで読んでくださいね」',6);}},9500);}
+  if(!LOVE.letters.includes(st)){LOVE.letters.push(st);LOVE.unread.push(st);LOVE.letterAt=Date.now();saveLove();setTimeout(()=>{if(active){setFocus(c);caption(staffName()+'「{shy}……あ、あの。カウンターに置いたもの、あとで読んでくださいね」',6);}},9500);}
   caption(staffName()+'「'+TX().STAGE_UP[st]+'」',8);audio.chime();setTimeout(()=>audio.chime(),350);}
 // ---- stage-specific lines
 const LOVE_GREET={
@@ -2165,7 +2197,8 @@ const envelope=new THREE.Mesh(new THREE.BoxGeometry(.17,.004,.11),[0,1,2,3,4,5].
 envelope.visible=false;scene.add(envelope);
 envelope.userData.btn={onSelect:()=>{const who=CHAR_IDS.find(id=>LOVES[id].unread.length);if(who){setFocus(who);openLetter(LOVE.unread[0]);}},redraw(){envelope.material[2].emissive.setHex(this.hover?0x553322:0);},hover:false};
 envelope.material[2].emissive=new THREE.Color(0);hoverables.push(envelope);
-function updateEnvelope(){const show=active&&CHAR_IDS.some(id=>LOVES[id].unread.length>0)&&seatIdx===SPACES[space].spawn&&!reader.visible;envelope.visible=show;
+function updateEnvelope(){{const now=Date.now();for(const id of CHAR_IDS){const Lv=LOVES[id];if(Lv.unread.length&&!(Lv.letterAt>now-45000)){Lv.unread.length=0;saveLove();}}}
+  const show=active&&CHAR_IDS.some(id=>LOVES[id].unread.length>0)&&seatIdx===SPACES[space].spawn&&!reader.visible;envelope.visible=show;
   if(show){const s2=SPACES[space].seats[seatIdx];envelope.position.copy(s2.drink).addScaledVector(rightOf(s2.yaw),-.22);envelope.position.y=s2.drink.y+.003;envelope.rotation.y=s2.yaw+.25;}}
 // --- reader (letters & album), a sheet of paper floating in front of you
 const reader=new THREE.Group();reader.visible=false;scene.add(reader);
@@ -2471,7 +2504,7 @@ $('menuToggle').addEventListener('click',()=>toggleMenu());
    else if(k==='visit'){toSpawn();setTimeout(()=>{const r=staffNow();if(r&&r.visit){r.resetHome();r.visit();}else caption('（モデルの読み込み中です）',3);},600);}
    else if(k==='invite'){choiceQ=null;choicePanel.visible=false;if(space!=='cafe'){goSpace('cafe',SPACES.cafe.spawn);setTimeout(()=>showChoice(INVITE_Q),1800);}else{toSpawn();setTimeout(()=>showChoice(INVITE_Q),600);}}
    else if(k==='thunder')thunder();
-   else if(k==='letter'){toSpawn();let n=[2,3,4,5].find(x=>!LOVE.letters.includes(x));if(n==null)n=Math.max(2,st);if(!LOVE.letters.includes(n))LOVE.letters.push(n);if(!LOVE.unread.includes(n))LOVE.unread.push(n);saveLove();
+   else if(k==='letter'){toSpawn();let n=[2,3,4,5].find(x=>!LOVE.letters.includes(x));if(n==null)n=Math.max(2,st);if(!LOVE.letters.includes(n))LOVE.letters.push(n);if(!LOVE.unread.includes(n))LOVE.unread.push(n);LOVE.letterAt=Date.now();saveLove();
      caption(staffName()+'「{shy}……あ、あの。カウンターに置いたもの、あとで読んでくださいね」',5);}
    else if(k==='yawn'){const r=staffNow();if(r&&r.express)r.express('yawn');}
    else if(k==='kiss'){toSpawn();setTimeout(()=>{const r=staffNow();if(!r||!r.kiss){caption('（モデルの読み込み中です）',3);return;}if(r.isSeated&&r.isSeated())r.kiss();else{r.resetHome();r.visit();r._kissSoon=true;}},600);}
@@ -2515,8 +2548,7 @@ function tick(){
   updateSplashes(dt);
   rainGeo.attributes.position.needsUpdate=true;
   for(const c of cars){c.g.position.z+=c.dir*c.speed*dt;if(c.g.position.z>140)c.g.position.z=-140;if(c.g.position.z<-140)c.g.position.z=140;}
-  for(const w of walkers){w.g.position.z+=w.dir*w.speed*dt;if(w.g.position.z>60)w.g.position.z=-60;if(w.g.position.z<-60)w.g.position.z=60;
-    const sw=Math.sin(t*w.speed*5+w.phase);w.legs[0].rotation.x=sw*.4;w.legs[1].rotation.x=-sw*.4;w.g.position.y=Math.abs(sw)*.03;}
+  updatePeds(dt);
   for(const s of signs)if(s.flicker)s.mat.opacity=Math.random()<.03?.2:1;
   warnMat.opacity=(t%2.4)<.35?1:.12;
   holo.rotation.y+=dt*.12;holoRing.rotation.z+=dt*.3;
@@ -2902,6 +2934,47 @@ function updatePlayer(dt){
     setBoneWorldQ(sd.H,handBasisQ(rootQ,sd,fW,pW));curlFingers(sd,curl,curlI);}
 }
 function togglePlayerBody(){PLAYER.on=!PLAYER.on;try{localStorage.setItem('amayadori.body',PLAYER.on?'on':'off');}catch(e){}redrawUI();}
+
+/* ---------- pedestrians: pitch-black silhouettes (peds.glb = 3 stripped, decimated VRoid bodies, no textures) ---------- */
+const PED_MAT=new THREE.MeshBasicMaterial({color:0x040406});
+function loadPeds(){
+  if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;
+  fetch('peds.glb').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
+    .then(buf=>new Promise((res,rej)=>new THREE.GLTFLoader().parse(buf,'',res,rej))).then(setupPeds).catch(e=>console.warn('pedestrians not loaded:',e));
+}
+const PED_BONES={hips:'J_Bip_C_Hips',lUL:'J_Bip_L_UpperLeg',rUL:'J_Bip_R_UpperLeg',lLL:'J_Bip_L_LowerLeg',rLL:'J_Bip_R_LowerLeg',lUA:'J_Bip_L_UpperArm',rUA:'J_Bip_R_UpperArm',lLA:'J_Bip_L_LowerArm',rLA:'J_Bip_R_LowerArm'};
+function pedTemplate(sc){
+  sc.position.set(0,0,0);sc.rotation.set(0,0,0);sc.updateMatrixWorld(true);
+  const B={};for(const k in PED_BONES){B[k]=sc.getObjectByName(PED_BONES[k]);if(!B[k])return null;}
+  const wp=o=>o.getWorldPosition(new V3()),facing=wp(B.lUA).x>wp(B.hips).x?1:-1; // VRM 1.0 faces +Z, VRM 0.0 faces -Z
+  // relaxed arms: aim each upper arm down along the body, bend the elbow a little
+  for(const [U,L] of [[B.lUA,B.lLA],[B.rUA,B.rLA]]){sc.updateMatrixWorld(true);const d0=wp(L).sub(wp(U)).normalize(),side=Math.sign(d0.x);
+    const delta=new THREE.Quaternion().setFromUnitVectors(d0,new V3(side*.16,-1,0).normalize());const P=U.parent.getWorldQuaternion(new THREE.Quaternion());
+    U.quaternion.copy(P.clone().invert().multiply(delta).multiply(P).multiply(U.quaternion));
+    sc.updateMatrixWorld(true);const P2=L.parent.getWorldQuaternion(new THREE.Quaternion()),bend=new THREE.Quaternion().setFromAxisAngle(new V3(1,0,0),-facing*.28);
+    L.quaternion.copy(P2.clone().invert().multiply(bend).multiply(P2).multiply(L.quaternion));}
+  sc.updateMatrixWorld(true);
+  const data={};for(const k in B){const b=B[k],P=b.parent.getWorldQuaternion(new THREE.Quaternion());data[k]={base:b.quaternion.clone(),axis:new V3(1,0,0).applyQuaternion(P.invert()).normalize(),hipY:b.position.y};}
+  sc.traverse(o=>{if(o.isMesh){o.material=PED_MAT;o.userData.noOutline=true;}});
+  return {sc,facing,data};}
+const PEDS=[];
+function setupPeds(gltf){
+  const tpls=(gltf.scenes||[gltf.scene]).map(pedTemplate).filter(Boolean);if(!tpls.length){console.warn('pedestrians: no usable bodies');return;}
+  for(let i=0;i<12;i++){const T=tpls[i%tpls.length],inst=THREE.SkeletonUtils.clone(T.sc),B={};for(const k in PED_BONES)B[k]=inst.getObjectByName(PED_BONES[k]);
+    inst.traverse(o=>{if(o.isMesh)o.material=PED_MAT;});
+    const g=new THREE.Group();g.add(inst);const side=Math.random()<.5?1:-1,dir=Math.random()<.5?-1:1,s=.94+Math.random()*.12;inst.scale.setScalar(s);
+    g.position.set(side*rand(6.15,7.45),.12,rand(-60,60));g.rotation.y=(dir>0)===(T.facing>0)?0:Math.PI;scene.add(g);
+    PEDS.push({g,B,T,dir,speed:rand(1.0,1.45),phase:rand(0,6.28)});}
+}
+const _pq=new THREE.Quaternion();
+function updatePeds(dt){if(!PEDS.length)return;const cz=camera.getWorldPosition(_v3).z;
+  for(const p of PEDS){p.g.position.z+=p.dir*p.speed*dt;if(p.g.position.z>60)p.g.position.z=-60;if(p.g.position.z<-60)p.g.position.z=60;
+    if(Math.abs(p.g.position.z-cz)>55)continue; // far away: keep walking, skip the pose
+    p.phase+=p.speed*dt/.72*Math.PI;const s=Math.sin(p.phase),c=Math.cos(p.phase),f=p.T.facing,D=p.T.data,B=p.B;
+    const rot=(k,a)=>{B[k].quaternion.copy(_pq.setFromAxisAngle(D[k].axis,a)).multiply(D[k].base);};
+    rot('lUL',-f*.42*s);rot('rUL',f*.42*s);rot('lLL',f*(.08+.7*Math.max(0,c)));rot('rLL',f*(.08+.7*Math.max(0,-c)));
+    rot('lUA',f*.3*s);rot('rUA',-f*.3*s);rot('lLA',0);rot('rLA',0);
+    B.hips.position.y=D.hips.hipY+Math.abs(c)*.025;}}
 
 /* ---------- VRoid staff (staff.glb, VRM 0.0) ---------- */
 const STAFF_PLAN={
@@ -3320,7 +3393,7 @@ function loadStaff(){
   }).catch(e=>console.warn('staff model not loaded:',e));
 }
 loadStaff();
-setTimeout(loadPlayer,1500);
+setTimeout(loadPlayer,1500);setTimeout(loadPeds,3000);
 drawBillboard(0);setupVR();
 renderer.setAnimationLoop(tick);
 })();
