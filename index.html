@@ -93,7 +93,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <button id="menuToggle" type="button" hidden>メニューを隠す</button>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-11-29p</div>
+  <div style="font-size:11px;opacity:.6">版 2026-11-29r</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1814,6 +1814,7 @@ const DRINKS=[
 let musicOn=true,breathOn=false;
 const WORK={on:false,hidePanel:false,t:0,nextServe:0,nextRest:0};
 const MENU={hidden:false};
+const KISSCAM={k:0,back:0,fovSet:false};
 const POST={on:(()=>{try{return localStorage.getItem('amayadori.post')!=='off';}catch(e){return true;}})(),composer:null,grade:null};
 const PLAYER={ok:false,on:(()=>{try{return localStorage.getItem('amayadori.body')!=='off';}catch(e){return true;}})()};
 const BTNS=[
@@ -2125,6 +2126,8 @@ const choiceBtns=[0,1,2].map(i=>{const b=makeButton(.5,.06,btnDraw(()=>choiceLab
 let choiceOwner='yui';
 function showChoice(Q){if(choiceQ)return false;choiceQ=Q;choiceOwner=FOCUS;choiceT=0;Q.o.forEach((o,i)=>choiceLabels[i]=o[0]);
   const s2=SPACES[space].seats[seatIdx],f=fwdOf(s2.yaw),flat=!renderer.xr.isPresenting;
+  if(Q.hud){camera.add(choicePanel);choicePanel.position.set(0,flat?-.13:-.04,flat?-.8:-.7);choicePanel.rotation.set(0,0,0);choicePanel.visible=true;choiceBtns.forEach((b,i)=>{b.mesh.position.y=.03-i*.07;b.mesh.visible=i<Q.o.length;b.redraw();});caption(staffName()+'「'+Q.q+'」',25);return true;}
+  if(choicePanel.parent!==scene)scene.add(choicePanel);choiceBtns.forEach((b,i)=>b.mesh.position.y=-i*.07);
   choicePanel.position.copy(s2.pos).add(f.clone().multiplyScalar(flat?.9:.65)).add(rightOf(s2.yaw).multiplyScalar(flat?-.42:-.3));choicePanel.position.y=s2.pos.y+(flat?(s2.eye||1.42)-.15:1.12);
   choicePanel.lookAt(s2.pos.x,s2.pos.y+(flat?(s2.eye||1.42):1.25),s2.pos.z);choicePanel.visible=true;choiceBtns.forEach((b,i)=>{b.mesh.visible=i<Q.o.length;b.redraw();});
   caption(staffName()+'「'+Q.q+'」',25);return true;}
@@ -2166,10 +2169,10 @@ function beginArrival(sp){setFocus('yui');const st=staffOf('yui'),walks=!!(st&&s
   setTimeout(()=>{if(!active||space!==sp)return;setFocus('yui');
     const q1=sulky?'{pout}……いらっしゃいませ。……お一人様、ですか':'{smile}いらっしゃいませ。……お一人様ですか？';
     const opts=[['はい',0],['一人です',0]];if(loveStage()>=3&&!sulky)opts[1]=['はい。……君に会いに来ました',2];
-    showChoice({q:q1,o:opts,onAnswer(i){if(this.o[i][1]){addLove(this.o[i][1]);const r=staffOf('yui');if(r&&r.express)r.express('shy');}askSeat(sp,sulky);},onTimeout(){askSeat(sp,sulky);}});
+    showChoice({hud:true,q:q1,o:opts,onAnswer(i){if(this.o[i][1]){addLove(this.o[i][1]);const r=staffOf('yui');if(r&&r.express)r.express('shy');}askSeat(sp,sulky);},onTimeout(){askSeat(sp,sulky);}});
   },walks?4300:1400);}
 function askSeat(sp,sulky){const list=SPACES[sp].seats.map((x,i)=>({x,i})).filter(o=>!o.x.entry);
-  setTimeout(()=>{if(!active||space!==sp)return;setFocus('yui');showChoice({q:sulky?'{pout}……お好きな席へ、どうぞ':'{smile}かしこまりました。お好きなお席へどうぞ',o:list.map(o=>[o.x.name,0]),
+  setTimeout(()=>{if(!active||space!==sp)return;setFocus('yui');showChoice({hud:true,q:sulky?'{pout}……お好きな席へ、どうぞ':'{smile}かしこまりました。お好きなお席へどうぞ',o:list.map(o=>[o.x.name,0]),
     onAnswer(i){takeSeat(sp,list[i].i);},onTimeout(){takeSeat(sp,SPACES[sp].spawn);}});},1500);}
 function takeSeat(sp,idx){const st=staffOf('yui');if(st&&st.returnHome)st.returnHome();goSeat(idx);setTimeout(()=>arrivalSequence(sp,true),1200);}
 function arrivalSequence(sp,seated){let t2=seated?600:700;
@@ -2285,6 +2288,7 @@ function applySeat(){
   hemiBase=hemi.intensity;
   const [rx,ry,rz,sx,hole]=sp.rain;rain.position.set(rx,ry,rz);rain.scale.x=sx;
   if(hole!==rainHole){rainHole=hole;for(let i=0;i<RAIN;i++)holeFix(i);rainGeo.attributes.position.needsUpdate=true;}
+  if(typeof choiceQ!=='undefined'&&choiceQ&&choiceQ.hud&&!s.entry){choiceQ=null;choicePanel.visible=false;} // door questions don't follow you to your seat
   placePanel();placeDrink();placeBreath();rebuildRings();try{wsLayout();}catch(e){}redrawUI();audio.setSpace(space);panel.visible=!s.entry;
 }
 function goSeat(i){withFade(()=>{seatIdx=i;applySeat();});}
@@ -2541,6 +2545,11 @@ let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
   const xr=renderer.xr.isPresenting;
+  if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
+  KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
+  if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
+    const ty=Math.atan2(-d.x,-d.z)-SPACES[space].seats[seatIdx].yaw,tp=Math.atan2(d.y,Math.hypot(d.x,d.z)),kk=Math.min(1,dt*3)*KISSCAM.k;
+    yaw+=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw))*kk;pitch+=(clamp(tp,-1.2,1.2)-pitch)*kk;}
   const rp=rainPos;
   {const street=space==='cafe';for(let i=0;i<RAIN;i++){const k=i*6,v=rainSpd[i]*dt;rp[k+1]-=v;rp[k+4]-=v;if(rp[k+1]<0){
     if(street&&(i&3)===0){const wx=rain.position.x+rp[k]*rain.scale.x;if(wx<7.9)spawnSplash(wx,rain.position.z+rp[k+2]);}
@@ -2583,6 +2592,9 @@ function tick(){
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;
     if(fade.phase==='out'){blackout.material.opacity=Math.min(1,fade.t/.45);if(fade.t>=.45){fade.cb&&fade.cb();fade={t:0,phase:'in'};}}
     else{blackout.material.opacity=Math.max(0,1-fade.t/.7);if(fade.t>=.7)fade=null;}}
+  if(!xr&&KISSCAM.k>.001){const e=KISSCAM.k*KISSCAM.k*(3-2*KISSCAM.k),back=.5*e;camera.translateZ(back);KISSCAM.back=back;
+    camera.fov=2*Math.atan(Math.tan(29*Math.PI/180)*.22/(.22+back))*180/Math.PI;camera.updateProjectionMatrix();KISSCAM.fovSet=true;}
+  else if(KISSCAM.fovSet){camera.fov=58;camera.updateProjectionMatrix();KISSCAM.fovSet=false;}
   updateGrade(dt,xr);
   if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}else renderer.render(scene,camera);
 }
@@ -2883,7 +2895,7 @@ function updatePlayer(dt){
   const P=PLAYER;if(!P.ok)return;
   const s=SPACES[space].seats[seatIdx],xr=renderer.xr.isPresenting;
   const lapR=robots.find(r=>r&&r.onLap&&r.onLap()&&r.vrm),lapW=lapR&&lapR.lapAmt?clamp((lapR.lapAmt()-.4)/.5,0,1):0;
-  const show=P.on&&active&&!(fade&&blackout.material.opacity>.95);
+  const show=P.on&&active&&!(fade&&blackout.material.opacity>.95)&&!(!xr&&KISSCAM.k>.02);
   P.holder.visible=show;for(const c of controllers)if(c.userData.body)c.userData.body.visible=!(show&&xr);
   if(!show)return;
   for(const b of P.animated)b.quaternion.copy(P.restQ.get(b));
@@ -3014,7 +3026,7 @@ const STAFF_PLAN_M={
 {const C=STAFF_PLAN_M.cafe,r=v=>{v.z=RZ(v.z);v.x=RX(v.x);};C.lane=C.lane.map(RZ);r(C.home);r(C.front);C.visit.forEach(r);r(C.seat);C.work.forEach(w=>r(w.at));C.poi.forEach(q=>{q[2]=RZ(q[2]);q[0]=RX(q[0]);});}
 {const B=STAFF_PLAN.bar,r=v=>{v.z=RZB(v.z);v.x=RXB(v.x);};B.lane=B.lane.map(RXB);r(B.home);B.visit.forEach(r);r(B.seat);B.back.forEach(r);STAFF_PLAN_M.bar.back.forEach(r);B.door.forEach(r);B.work.forEach(w=>r(w.at));}
 {const C=STAFF_PLAN.cafe,r=v=>{v.z=RZ(v.z);v.x=RX(v.x);};C.lane=C.lane.map(RZ);r(C.home);C.visit.forEach(r);r(C.seat);C.back.forEach(r);STAFF_PLAN_M.cafe.back.forEach(r);C.door.forEach(r);C.work.forEach(w=>r(w.at));C.poi.forEach(q=>{q[2]=RZ(q[2]);q[0]=RX(q[0]);});}
-const STAFF_DX_CAFE=.14,STAFF_DZ_BAR=-.26;
+const STAFF_DX_CAFE=.14,STAFF_DZ_BAR=.26; // bar counter spans z 34.6..35.2 after resizing; she stands in the aisle behind it
 {const sh=(pl,ax,d)=>{pl.home[ax]+=d;if(pl.front)pl.front[ax]+=d;pl.work.forEach(w=>w.at[ax]+=d);};
  sh(STAFF_PLAN.cafe,'x',STAFF_DX_CAFE);sh(STAFF_PLAN_M.cafe,'x',STAFF_DX_CAFE);sh(STAFF_PLAN.bar,'z',STAFF_DZ_BAR);sh(STAFF_PLAN_M.bar,'z',STAFF_DZ_BAR);}
 // hand targets in her own frame (metres; +z = her front, +x = her left, y from the floor while standing)
@@ -3137,6 +3149,8 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       plan([{t:'walk',to},{t:'faceRobot',r:other},{t:'talk',r:other,d:dur}]);},
     meetWait(other,dur){plan([{t:'wait',d:1.2},{t:'faceRobot',r:other},{t:'talk',r:other,d:dur+1}]);},
     lapAmt(){return lapK;},
+    kissAmt(){return kissK;},
+    headPos(v){return head?head.getWorldPosition(v):v.copy(g.position).setY(g.position.y+1.4);},
     onLap(){return lapK>.01||!!(act&&(act.t==='mount'||act.t==='lapStay'||act.t==='dismount'));},
     inEvent(){return lapK>.01||o._kiss!=null||!!(act&&(act.t==='mount'||act.t==='lapStay'||act.t==='dismount'));},
     kiss(){if(o._kiss!=null||o.char!=='yui')return;o._kiss=0;o._kf={};rcap(CHARS[o.char].staff[sp]+'「{shy}……{name}。ちょっとだけ、目を閉じて」',4);},
@@ -3178,6 +3192,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         {t:'viewer',d:3},{t:'smile',d:1.4},{t:'wait',d:1.6},say(2),{t:'wait',d:1.5},
         {t:'stand'},...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._visiting=false;}}]);},
     update(t,dt,viewer){
+      if(o._push)g.position.addScaledVector(o._pushDir,-o._push); // undo last frame's safety offset
       // ---- scheduler
       if(!act&&!queue.length){
         if(atHome()||(o.char==='miya'&&!walking)){nextWander-=dt;nextVisit-=dt;nextBack-=dt;
@@ -3370,6 +3385,9 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       else{setBS('A',0);setBS('O',0);setBS('U',eU);}
       if(eYawn>0){setBS('A',.9*eYawn);setBS('O',.2*eYawn);}
       if(bsp){try{bsp.setValue('Surprised',eSur);}catch(e){}}if(eSur>0){setBS('O',Math.max(.35*eSur,0));setBS('Blink',0);}
+      {const close=lapK>.01||o._kiss!=null||kissK>.01;let tgt=0; // never let her face come closer than ~17 cm to the eyes
+        if(close&&head){head.updateWorldMatrix(true,false);const hp=head.getWorldPosition(new V3()),d=hp.distanceTo(viewer);tgt=clamp((o._push||0)+(d<.17?(.17-d)*.8:-dt*.05),0,.3);}
+        const dir=new V3(g.position.x-viewer.x,0,g.position.z-viewer.z);if(dir.lengthSq()<1e-6)dir.set(0,0,1);dir.normalize();o._pushDir=dir;o._push=tgt;if(tgt)g.position.addScaledVector(dir,tgt);}
       o._f=(o._f||0)+1;o._acc=(o._acc||0)+dt;const far=g.position.distanceTo(viewer)>3.2&&sitK<.5;
       if(!far||o._f%2===0){vrm.update(o._acc);o._acc=0;}
     }};
