@@ -87,7 +87,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="tip" hidden>ドラッグで見回す · 光るパネルや床の輪をクリック</div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-11-29c</div>
+  <div style="font-size:11px;opacity:.6">版 2026-11-29d</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -2711,7 +2711,7 @@ function updatePlayer(dt){
   const rootQ=P.holder.getWorldQuaternion(new THREE.Quaternion()),down=new V3(0,-1,0);
   // legs: seated (thighs forward, shins down) or standing
   for(const l of P.legs){if(standing)continue;
-    const th=F.clone().multiplyScalar(Math.cos(.18)).add(new V3(0,-Math.sin(.18),0)).addScaledVector(Rt,-l.sd*(.12+.3*lapW));aimBone(l.U,l.L,th);
+    const ta=.18+.14*lapW,th=F.clone().multiplyScalar(Math.cos(ta)).add(new V3(0,-Math.sin(ta),0)).addScaledVector(Rt,-l.sd*(.12-.13*lapW));aimBone(l.U,l.L,th);
     aimBone(l.L,l.F,down.clone().addScaledVector(F,-.12));if(l.T)aimBone(l.F,l.T,F.clone().add(new V3(0,-.25,0)));}
   // arms
   const tracked={};if(xr)for(const g of grips){if(g.userData.hand&&g.visible!==false){g.updateWorldMatrix(true,false);tracked[g.userData.hand]=g;}}
@@ -2719,11 +2719,9 @@ function updatePlayer(dt){
   const chest=(P.B.upperChest||P.B.chest||P.B.spine).getWorldPosition(new V3()),hip=P.B.hips.getWorldPosition(new V3());
   for(const sdName of ['left','right']){const sd=P.S[sdName],sg=sdName==='left'?1:-1;let tW,fW,pW,curl=.3,curlI=null;
     const g=tracked[sdName];
-    if(lapW>.01&&!g){const hb=lapR.vrm.humanoid,sp=(hb.getBoneNode('chest')||hb.getBoneNode('spine')).getWorldPosition(new V3());
-      const away=sp.clone().sub(C);away.y=0;away.normalize();const sideV=new V3(-away.z,0,away.x);
-      const hug=sp.clone().addScaledVector(away,.1).addScaledVector(sideV,-sg*.1);hug.y-=.04;
+    if(lapW>.01&&!g){const side=hip.clone().addScaledVector(Rt,-sg*.21).addScaledVector(F,-.07);side.y-=.02; // arms down, hands on the stool beside the hips
       const rest=hip.clone().addScaledVector(F,.3).addScaledVector(Rt,-sg*.13);rest.y+=.13;
-      tW=rest.lerp(hug,lapW);fW=sideV.clone().multiplyScalar(sg).addScaledVector(away,.3).normalize();pW=away.clone().negate().lerp(down,1-lapW).normalize();curl=.45;}
+      tW=rest.lerp(side,lapW);fW=F.clone().addScaledVector(Rt,-sg*.25).add(new V3(0,-.35,0)).normalize();pW=down.clone().addScaledVector(Rt,sg*.4).normalize();curl=.35;}
     else if(g){const gq=g.getWorldQuaternion(new THREE.Quaternion());fW=new V3(0,0,-1).applyQuaternion(gq);pW=new V3(sg,0,0).applyQuaternion(gq);
       tW=g.getWorldPosition(new V3()).addScaledVector(fW,-.07).addScaledVector(pW,-.02);
       const gp=g.userData.src&&g.userData.src.gamepad;if(gp){const sq=gp.buttons[1]?gp.buttons[1].value:0,tr=gp.buttons[0]?gp.buttons[0].value:0;curl=.25+sq*1.1;curlI=.2+tr*1.0;}}
@@ -2904,7 +2902,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     lap(){if(sitK>0||o.char!=='yui')return;o._visiting=true;const S=SPACES[sp].seats[P.playerSeat],f=fwdOf(S.yaw),r=rightOf(S.yaw);
       const base2=S.pos.clone().addScaledVector(f,-.45);   // stool pulled back from the counter
       const side=base2.clone().addScaledVector(r,.42).addScaledVector(f,-.3);side.y=P.home.y;
-      const lapPos=base2.clone().addScaledVector(f,.44);lapPos.y=P.home.y;const back=P.visit.slice().reverse();
+      const lapPos=base2.clone().addScaledVector(f,.24);/* over his thighs */lapPos.y=P.home.y;const back=P.visit.slice().reverse();
       plan([...P.visit.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:side},{t:'mount',from:side.clone(),to:lapPos,yaw:S.yaw,rigFrom:S.pos.clone(),rigTo:base2.clone()},{t:'lapStay',d:24},
         {t:'dismount',from:lapPos.clone(),to:side.clone(),yaw:S.yaw,rigFrom:base2.clone(),rigTo:S.pos.clone()},...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._visiting=false;}}]);},
     greetDoor(){if(sitK>0)return;plan([...P.door.map(v=>({t:'walk',to:v.clone()})),{t:'faceViewer'},{t:'viewer',d:8},{t:'wait',d:90}]);},
@@ -3035,11 +3033,11 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       if(walkW<.02)walkPh+=(Math.round(walkPh/Math.PI)*Math.PI-walkPh)*Math.min(1,dt*4); // settle feet together
       const sw=Math.sin(walkPh),cw=Math.cos(walkPh),A=.2*walkW;
       {const si=Math.floor(walkPh/Math.PI);if(si!==o._step){if(o._step!=null&&walkW>.5&&space===sp)audio.step();o._step=si;}}
-      if(lUL)lUL.rotation.set(sw*A+sitK*1.45-lapK*.35,0,-lapK*.3);if(rUL)rUL.rotation.set(-sw*A+sitK*1.45-lapK*.35,0,lapK*.3);
+      if(lUL)lUL.rotation.set(sw*A+sitK*1.45-lapK*.35,0,-lapK*.74);if(rUL)rUL.rotation.set(-sw*A+sitK*1.45-lapK*.35,0,lapK*.74); // straddle: knees outside his thighs
       if(lLL)lLL.rotation.set(-(.6*Math.max(0,cw)*walkW)-sitK*1.35,0,0);if(rLL)rLL.rotation.set(-(.6*Math.max(0,-cw)*walkW)-sitK*1.35,0,0);
       if(lF)lF.rotation.set(-.15*Math.max(0,-cw)*walkW-sitK*.1,0,0);if(rF)rF.rotation.set(-.15*Math.max(0,cw)*walkW-sitK*.1,0,0);
       if(hips)hips.rotation.set(0,sw*.06*walkW,sw*.03*walkW);
-      g.position.y=P.home.y-sitK*SD+lapK*.05+(.006-.013*Math.abs(sw))*walkW;
+      g.position.y=P.home.y-sitK*SD+lapK*.1+(.006-.013*Math.abs(sw))*walkW;
       // ---- torso & head
       workK+=((workKind?1:0)-workK)*Math.min(1,dt*3);
       leanK+=((sitK>.5&&sitPose==='lean'?1:0)-leanK)*Math.min(1,dt*1.8);
