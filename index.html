@@ -89,9 +89,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 #caption{border-left:0!important;border-radius:18px;background:rgba(40,34,56,.42)!important;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 #tip{position:fixed;z-index:12;top:calc(18px + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 74px);font-size:12px;color:var(--dim);background:rgba(12,8,22,.5);padding:6px 10px;max-width:50vw}
 </style>
-</head>
-<body>
-
+</head><body>
 
 <canvas id="c"></canvas>
 <button id="home" type="button" hidden>← 行き先を選ぶ</button>
@@ -102,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01c</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01e</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1096,7 +1094,7 @@ const robots=[];
       mirror.visible=false;glass.visible=false;if(window.__mirrorPre)window.__mirrorPre();
       const cur=r.getRenderTarget(),xrOn=r.xr.enabled;
       r.xr.enabled=false;r.setRenderTarget(rt);r.state.buffers.depth.setMask(true);if(r.autoClear===false)r.clear();
-      r.render(sc,vcam);
+      const au=sc.autoUpdate;sc.autoUpdate=false;r.render(sc,vcam);sc.autoUpdate=au; // never re-run updateMatrixWorld mid-frame (it moved the VR camera's children away)
       r.xr.enabled=xrOn;r.setRenderTarget(cur);
       if(cam.viewport!==undefined)r.state.viewport(cam.viewport);
       mirror.visible=true;glass.visible=true;if(window.__mirrorPost)window.__mirrorPost();
@@ -2601,7 +2599,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
-  const xr=renderer.xr.isPresenting;
+  const xr=renderer.xr.isPresenting;sbTick();sbVrLite(xr);
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
@@ -2688,7 +2686,7 @@ function addOutlines(root){const todo=[];
     else ol=new THREE.Mesh(o.geometry,outlineMat);
     ol.userData.isOutline=true;ol.frustumCulled=o.frustumCulled;ol.visible=OUTLINE.on;o.add(ol);OUTLINE.list.push(ol);}
   return todo.length;}
-function toggleOutline(){OUTLINE.on=!OUTLINE.on;for(const o of OUTLINE.list)o.visible=OUTLINE.on;redrawUI();}
+function toggleOutline(){OUTLINE.on=!OUTLINE.on;for(const o of OUTLINE.list)o.visible=OUTLINE.on;if(SB.level)sbShowLevel();redrawUI();}
 /* ---------- realistic back-bar shelving (built in final, post-shrink coordinates) ---------- */
 const SHADOW_TEX=canvasTex(64,64,(g)=>{const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.6)');gr.addColorStop(.45,'rgba(0,0,0,.38)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
 const AO_TEX=canvasTex(8,64,(g)=>{const gr=g.createLinearGradient(0,64,0,0);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(.35,'rgba(0,0,0,.22)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,8,64);});
@@ -3344,14 +3342,14 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   let blushK=0;
   // props held in the hands (hand-bone frame: left hand points -x, right hand +x, palm -y)
   const cloth=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0xefe9df,roughness:.95}));cloth.scale.set(.045,.018,.04);cloth.position.set(-.07,-.03,0);if(lH)lH.add(cloth);cloth.visible=false;
-  const hGlass=tumbler();hGlass.scale.setScalar(.9);hGlass.position.set(.065,-.045,0);if(rH)rH.add(hGlass);hGlass.visible=false;
-  const hShaker=shaker();hShaker.scale.setScalar(.85);hShaker.position.set(.06,-.045,.11);hShaker.rotation.x=-Math.PI/2;if(rH)rH.add(hShaker);hShaker.visible=false;
+  const hGlass=tumbler();hGlass.scale.setScalar(.9);scene.add(hGlass);hGlass.visible=false;
+  const hShaker=shaker();hShaker.scale.setScalar(.85);hShaker.position.set(.06,-.07,.11);hShaker.rotation.x=-Math.PI/2;if(rH)rH.add(hShaker);hShaker.visible=false;
   const holdM=new THREE.MeshStandardMaterial({color:0xf6f3ee,roughness:.4});
-  const hPitcher=new THREE.Mesh(lathe([[0,0],[.035,0],[.037,.07],[.032,.1],[.04,.105],[.036,.106],[0,.1]],20),steelM);hPitcher.position.set(.07,-.05,0);if(rH)rH.add(hPitcher);
+  const hPitcher=new THREE.Mesh(lathe([[0,0],[.035,0],[.037,.07],[.032,.1],[.04,.105],[.036,.106],[0,.1]],20),steelM);hPitcher.position.set(.06,-.078,.05);hPitcher.rotation.x=-Math.PI/2;if(rH)rH.add(hPitcher);
   const hKettle=kettle();hKettle.scale.setScalar(.75);hKettle.position.set(.09,-.06,0);hKettle.rotation.y=Math.PI/2;if(rH)rH.add(hKettle);
-  const hBottle=new THREE.Mesh(lathe(BOTTLE_TYPES[1].p,20),new THREE.MeshStandardMaterial({color:0xc8862a,transparent:true,opacity:.75,roughness:.08,envMapIntensity:1.3}));hBottle.position.set(.06,-.045,.13);hBottle.rotation.x=-Math.PI/2;if(rH)rH.add(hBottle);
-  const lCup=new THREE.Mesh(lathe([[0,0],[.03,0],[.036,.04],[.042,.07],[.039,.072],[.033,.04],[0,.006]],24),holdM);lCup.position.set(-.07,-.07,0);if(lH)lH.add(lCup);
-  const lGlass=tumbler();lGlass.scale.setScalar(.9);lGlass.position.set(-.065,-.07,0);if(lH)lH.add(lGlass);
+  const hBottle=new THREE.Mesh(lathe(BOTTLE_TYPES[1].p,20),new THREE.MeshStandardMaterial({color:0xc8862a,transparent:true,opacity:.75,roughness:.08,envMapIntensity:1.3}));hBottle.position.set(.06,-.072,.13);hBottle.rotation.x=-Math.PI/2;if(rH)rH.add(hBottle);
+  const lCup=new THREE.Mesh(lathe([[0,0],[.03,0],[.036,.04],[.042,.07],[.039,.072],[.033,.04],[0,.006]],24),holdM);scene.add(lCup);
+  const lGlass=tumbler();lGlass.scale.setScalar(.9);scene.add(lGlass);
   for(const pr of [hPitcher,hKettle,hBottle,lCup,lGlass])pr.visible=false;
   const mCup=new THREE.Mesh(lCup.geometry,holdM);mCup.visible=false;scene.add(mCup);
   const stream=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0045,1,8),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.8,roughness:.1,emissive:0x111111}));stream.visible=false;scene.add(stream);
@@ -3659,6 +3657,9 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       hPitcher.visible=wkOn&&workKind==='milk';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&(workKind==='pour'||(workKind==='reach'&&prog>.5));
       const fetchShow=workKind==='fetch'&&prog>.5?o._fetch:null;
       lCup.visible=(wkOn&&workKind==='milk')||o._carry==='cup'||fetchShow==='cup';lGlass.visible=(wkOn&&workKind==='pour')||o._carry==='glass'||fetchShow==='glass';
+      {const gripUp=(m,H,side,r,h)=>{if(!m.visible||!H)return;H.updateWorldMatrix(true,false);const hp=H.getWorldPosition(new V3()),fd=new V3(side,0,0).transformDirection(H.matrixWorld),pn=new V3(0,-1,0).transformDirection(H.matrixWorld);
+          const ph=new V3(pn.x,0,pn.z);if(ph.length()<.25)ph.copy(fwd);else ph.normalize();m.position.copy(hp).addScaledVector(fd,.05).addScaledVector(ph,r+.024);m.position.y-=h*.45;m.quaternion.setFromAxisAngle(new V3(0,1,0),bodyYaw);};
+        gripUp(lCup,lH,-1,.042,.072);gripUp(lGlass,lH,-1,.032,.09);gripUp(hGlass,rH,1,.032,.09);}
       const pourTilt=(workKind==='milk'||workKind==='kettle'||workKind==='pour')?Math.min(1,prog*4)*Math.min(1,(1-prog)*5):0;
       if(rH&&pourTilt>0)rH.rotation.x+=-.9*pourTilt;
       if(pourTilt>.6&&pourLiq!=null&&rH){rH.getWorldPosition(va);va.addScaledVector(fwd,.06);va.y-=.02;const bottom=P.home.y+(workKind==='kettle'?1.0:1.06);
@@ -3715,6 +3716,151 @@ function loadStaff(){
 loadStaff();
 setTimeout(loadPlayer,1500);setTimeout(loadPeds,3000);
 drawBillboard(0);setupVR();
+/* ---------- static batching: furniture and walls that never move are merged into a few large draws (needed for Quest) ---------- */
+// The original meshes stay in the scene (moved to a hidden layer) so raycasts, bounding boxes and game code keep working.
+// Every half second each batched object is checked: if it moved, was hidden, removed or recoloured, it leaves its batch and draws itself again.
+const SB={items:[],batches:new Map(),dirty:new Set(),canon:new Map(),t:0,state:'wait',snap:null,HIDE:30,ready:false,vrLite:false};
+{const _a=THREE.Raycaster.prototype.intersectObject,_b=THREE.Raycaster.prototype.intersectObjects;
+ THREE.Raycaster.prototype.intersectObject=function(o,r,i){this.layers.enableAll();return _a.call(this,o,r,i);};
+ THREE.Raycaster.prototype.intersectObjects=function(o,r,i){this.layers.enableAll();return _b.call(this,o,r,i);};}
+const SB_SKIP=new Set(['uuid','name','id','version','userData','type','color','_listeners','isMaterial','vertexColors','needsUpdate','_alphaTest']);
+// per-object colour, opacity, emissive and roughness/metalness go into vertex attributes, so they don't split batches
+const SB_MAPPED={envMapIntensity:'envMap',bumpScale:'bumpMap',normalScale:'normalMap',aoMapIntensity:'aoMap',lightMapIntensity:'lightMap',displacementScale:'displacementMap',displacementBias:'displacementMap'};
+function sbSkip(m,p){if(SB_SKIP.has(p)||p==='opacity')return true;if(m.emissive&&(p==='emissive'||p==='emissiveIntensity'))return true;if(m.isMeshStandardMaterial&&(p==='roughness'||p==='metalness'))return true;const mp=SB_MAPPED[p];return !!(mp&&!m[mp]);}
+function sbSig(m){const k=[m.type];for(const p in m){if(sbSkip(m,p))continue;const v=m[p];
+  if(v==null||typeof v==='boolean'||typeof v==='number'||typeof v==='string')k.push(p+'='+v);
+  else if(v.isColor)k.push(p+'='+v.getHexString());else if(v.isTexture)k.push(p+'='+sbTexKey(v));else if(v.isVector2||v.isVector3)k.push(p+'='+v.toArray().join(','));
+  else if(typeof v==='function'){if(p==='onBeforeCompile')k.push(p+'='+v.toString().length);else if(p==='customProgramCacheKey')k.push(p+'='+v.call(m));}
+  else if(Array.isArray(v)){if(v.length)return null;}
+  else if(p==='defines'&&typeof v==='object')k.push('defines='+JSON.stringify(v));}
+  return k.join('|');}
+const SB_IMG=new WeakMap();let sbImgN=0;
+function sbTexKey(t){const im=t.image;let id=t.uuid;if(im&&typeof im==='object'){id=SB_IMG.get(im);if(!id){id='i'+(++sbImgN);SB_IMG.set(im,id);}}
+  return [id,t.repeat.x,t.repeat.y,t.offset.x,t.offset.y,t.rotation,t.center.x,t.center.y,t.wrapS,t.wrapT,t.flipY,t.encoding,t.magFilter,t.minFilter,t.anisotropy,t.isVideoTexture?t.uuid:''].join(',');}
+const sbMatOK=m=>m&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.vertexColors;
+function sbCanon(m){const s=sbSig(m);if(s==null)return null;let c=SB.canon.get(s);if(c)return c;
+  c=m.clone();c.vertexColors=true;if(c.color)c.color.set(0xffffff);c.opacity=1;const rm=!!m.isMeshStandardMaterial,em=!!m.emissive;c.userData={sbCanon:true,rm,em,graded:m.userData.graded,grime:m.userData.grime};
+  const prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
+  c.onBeforeCompile=function(sh,r){prev.call(this,sh,r);if(!rm&&!em)return;
+    sh.vertexShader='attribute vec2 sbRM;attribute vec3 sbE;varying vec2 vSbRM;varying vec3 vSbE;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  vSbRM=sbRM;vSbE=sbE;');
+    let f='varying vec2 vSbRM;varying vec3 vSbE;\n'+sh.fragmentShader;if(em)f=f.replace('vec3 totalEmissiveRadiance = emissive;','vec3 totalEmissiveRadiance = vSbE;');
+    if(rm)f=f.replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replace('= roughness;','= vSbRM.x;')).replace('#include <metalnessmap_fragment>',THREE.ShaderChunk.metalnessmap_fragment.replace('= metalness;','= vSbRM.y;'));
+    sh.fragmentShader=f;};
+  c.customProgramCacheKey=function(){return pk.call(m)+'|sbv'+(rm?1:0)+(em?1:0);};SB.canon.set(s,c);return c;}
+function sbMatState(o){const ms=Array.isArray(o.material)?o.material:[o.material];let s='';for(const m of ms)s+=(m.color?m.color.getHex():0)+'|'+(m.emissive?m.emissive.getHex():0)+'|'+m.emissiveIntensity+'|'+m.opacity+'|'+m.visible+'|'+(m.map?m.map.id:0)+';';
+  if(o.isInstancedMesh)s+=o.count+'|'+o.instanceMatrix.version+'|'+(o.instanceColor?o.instanceColor.version:0);return s;}
+function sbWorldVisible(o){for(;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}return false;}
+function sbCandidate(o){if(!o.isMesh||o.isSkinnedMesh||o.userData.isOutline||o.userData.noBatch||o.userData.sbBatch)return false;
+  const g=o.geometry;if(!g||!g.isBufferGeometry||!g.attributes.position||g.morphAttributes.position||g.drawRange.count!==Infinity||g.drawRange.start)return false;
+  if(Array.isArray(o.material)){if(!g.groups.length||!o.material.every(sbMatOK))return false;}else if(!sbMatOK(o.material))return false;
+  if(o.layers.mask!==1||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||o.onAfterRender!==THREE.Object3D.prototype.onAfterRender)return false;
+  if(!g.attributes.normal&&!(Array.isArray(o.material)?o.material:[o.material]).every(m=>m.isMeshBasicMaterial))return false;
+  for(let p=o.parent;p;p=p.parent){if(p===rig||p.userData.noBatch||p.isBone)return false;if(p===scene)return sbWorldVisible(o);}return false;}
+function sbStart(){const list=[];scene.traverse(o=>{if(sbCandidate(o))list.push(o);});SB.snap=list.map(o=>[o,o.matrixWorld.clone(),sbMatState(o)]);SB.state='snap';SB.frames=0;}
+// texture atlas: small clamped canvas textures (signs, labels, posters, book covers) are packed into a few big pages so their meshes can share one material
+const SB_ATLAS={pages:[],place:new Map(),mats:new Map(),uvOK:new WeakMap(),S:2048,P:4};
+function sbUvOK(g){let r=SB_ATLAS.uvOK.get(g);if(r!=null)return r;const uv=g.attributes.uv;r=!!uv;
+  if(uv)for(let i=0;i<uv.count;i++){const x=uv.getX(i),y=uv.getY(i);if(x<-.001||x>1.001||y<-.001||y>1.001){r=false;break;}}SB_ATLAS.uvOK.set(g,r);return r;}
+function sbAtlasable(m,g){const t=m&&m.map;if(!t||t.isVideoTexture||!t.image)return false;const im=t.image;
+  if(!(im instanceof HTMLCanvasElement||im instanceof HTMLImageElement||(window.ImageBitmap&&im instanceof ImageBitmap))||!im.width||im.width>512||im.height>512)return false;
+  if(t.wrapS!==THREE.ClampToEdgeWrapping||t.wrapT!==THREE.ClampToEdgeWrapping||t.repeat.x!==1||t.repeat.y!==1||t.offset.x||t.offset.y||t.rotation||!t.flipY)return false;
+  if(m.emissiveMap&&m.emissiveMap!==t)return false;for(const k of ['bumpMap','normalMap','roughnessMap','metalnessMap','alphaMap','aoMap','lightMap','displacementMap','specularMap'])if(m[k])return false;
+  return sbUvOK(g);}
+function sbAtlasPlace(t){let e=SB_ATLAS.place.get(t);if(e)return e;const im=t.image,w=im.width,h=im.height,S=SB_ATLAS.S,P=SB_ATLAS.P;
+  let pg=null;for(const p of SB_ATLAS.pages){if(p.enc!==t.encoding)continue;let x=p.x,y=p.y,rh=p.rowH;if(x+w+2*P>S){x=0;y+=rh;rh=0;}if(y+h+2*P<=S){pg=p;p.x=x;p.y=y;p.rowH=rh;break;}}
+  if(!pg){if(SB_ATLAS.pages.length>=4)return null;const cv=document.createElement('canvas');cv.width=cv.height=S;const tex=new THREE.CanvasTexture(cv);tex.encoding=t.encoding;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    pg={cv,g:cv.getContext('2d'),tex,enc:t.encoding,x:0,y:0,rowH:0};SB_ATLAS.pages.push(pg);}
+  try{pg.g.drawImage(im,pg.x,pg.y,w+2*P,h+2*P);pg.g.drawImage(im,pg.x+P,pg.y+P,w,h);}catch(err){return null;}
+  const px=pg.x+P,py=pg.y+P;e={tex:pg.tex,r:[px/S,1-(py+h)/S,w/S,h/S]};pg.x+=w+2*P;pg.rowH=Math.max(pg.rowH,h+2*P);pg.tex.needsUpdate=true;SB_ATLAS.place.set(t,e);return e;}
+function sbAtlasMat(m,tex){const k=m.uuid+'|'+tex.uuid;let c=SB_ATLAS.mats.get(k);if(c)return c;c=m.clone();c.map=tex;if(m.emissiveMap)c.emissiveMap=tex;c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;SB_ATLAS.mats.set(k,c);return c;}
+// tiled textures (wood, brick, plaster): the tiling is baked into the UVs, so pieces that use the same image with different tiling share one material
+const SB_MAPS=['map','bumpMap','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','specularMap','displacementMap'];
+const SB_UNIT=new Map(),SB_BAKE=new Map();
+function sbBakeable(m){const t=m&&m.map;if(!t||t.isVideoTexture||t.wrapS!==THREE.RepeatWrapping||t.wrapT!==THREE.RepeatWrapping||t.rotation)return false;
+  if(t.repeat.x===1&&t.repeat.y===1&&!t.offset.x&&!t.offset.y)return false;
+  for(const k of SB_MAPS){const u=m[k];if(!u||u===t)continue;if(u.wrapS!==THREE.RepeatWrapping||u.wrapT!==THREE.RepeatWrapping||u.rotation||!u.repeat.equals(t.repeat)||!u.offset.equals(t.offset))return false;}return true;}
+function sbUnitTex(t){let u=SB_UNIT.get(t);if(u)return u;u=t.clone();u.repeat.set(1,1);u.offset.set(0,0);u.needsUpdate=true;SB_UNIT.set(t,u);return u;}
+function sbBakeMat(m){let c=SB_BAKE.get(m);if(c)return c;c=m.clone();for(const k of SB_MAPS)if(m[k])c[k]=sbUnitTex(m[k]);c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;SB_BAKE.set(m,c);return c;}
+// one object -> parts: (instance matrix, colour, index range, material)
+function sbParts(o){const g=o.geometry,parts=[],arr=Array.isArray(o.material);
+  const ranges=arr?g.groups.map(gr=>({s:gr.start,c:gr.count,m:o.material[gr.materialIndex]})).filter(r=>r.m&&r.c>0):[{s:0,c:Infinity,m:o.material}];
+  const n=o.isInstancedMesh?o.count:1,im=new THREE.Matrix4(),ic=new THREE.Color();
+  for(let i=0;i<n;i++){const M=o.matrixWorld.clone();if(o.isInstancedMesh){o.getMatrixAt(i,im);M.multiply(im);}
+    let tint=null;if(o.isInstancedMesh&&o.instanceColor){o.getColorAt(i,ic);tint=ic.clone();}
+    for(const r of ranges)parts.push({M,tint,s:r.s,c:r.c,m:r.m});}
+  return parts;}
+function sbBuildAll(){const _s=new THREE.Sphere();SB.why={};const why=k=>SB.why[k]=(SB.why[k]||0)+1;
+  for(const [o,mw,ms] of SB.snap){if(!sbCandidate(o)){why('cand');continue;}if(!o.matrixWorld.equals(mw)){why('moved');continue;}if(sbMatState(o)!==ms){why('mat');continue;}
+    const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
+    const parts=sbParts(o);let ok=parts.length>0;
+    const atl=[];
+    for(const pt of parts){let sm=pt.m;if(sbAtlasable(pt.m,g)){const a=sbAtlasPlace(pt.m.map);if(a){pt.uvR=a.r;sm=sbAtlasMat(pt.m,a.tex);atl.push([pt.m.map,pt.m.map.version]);}}
+      else if(sbBakeable(pt.m)){const t=pt.m.map;pt.uvT=[t.repeat.x,t.repeat.y,t.offset.x,t.offset.y];sm=sbBakeMat(pt.m);}
+      pt.cm=sbCanon(sm);if(!pt.cm){ok=false;why('sig');break;}_s.copy(g.boundingSphere).applyMatrix4(pt.M);pt.ctr=_s.center.clone();}
+    if(!ok)continue;
+    const ol=o.children.find(k=>k.userData.isOutline&&k.isMesh&&k.geometry===g&&!!k.isInstancedMesh===!!o.isInstancedMesh);
+    const attrs=['position',g.attributes.normal?'normal':'',g.attributes.uv?'uv':'',g.attributes.uv2?'uv2':''].join(',');
+    const it={o,ol,mw:o.matrixWorld.clone(),ms:sbMatState(o),mat:o.material,keys:new Set(),live:true,atl};
+    for(const pt of parts){const tr=pt.m.transparent,c=pt.ctr;
+      pt.key=pt.cm.uuid+'#'+attrs+'#'+o.renderOrder+'#'+sbCell(c,tr);
+      sbAdd(pt.key,it,pt,pt.cm,false,o.renderOrder);
+      if(ol){const op={M:pt.M,tint:null,s:pt.s,c:pt.c,ctr:pt.ctr,m:null};sbAdd('OL#'+sbCell(c,false),it,op,outlineMat,true,0);}}
+    SB.items.push(it);o.layers.set(SB.HIDE);if(ol)ol.layers.set(SB.HIDE);}
+  SB.snap=null;sbRebuild();SB.ready=true;}
+// cells: the whole café or the whole bar is one cell (the room is drawn at once anyway); outside, a 14 m grid. Transparent things use small cells so they still sort back-to-front.
+function sbCell(c,tr){if(tr)return 't'+Math.floor(c.x/4)+','+Math.floor(c.y/4)+','+Math.floor(c.z/4);
+  if(c.y>26)return Math.abs(c.x)<9&&c.z>26&&c.z<42?'bar':'b'+Math.floor(c.x/14)+','+Math.floor(c.z/14);
+  if(c.x>5&&c.x<19.5&&c.z>-2.5&&c.z<15.5&&c.y<7)return 'cafe';return 'o'+Math.floor(c.x/14)+','+Math.floor(c.y/14)+','+Math.floor(c.z/14);}
+function sbAdd(k,it,pt,cm,outline,ro){let b=SB.batches.get(k);if(!b){b={key:k,parts:[],mesh:null,cm,outline,ro};SB.batches.set(k,b);}pt.it=it;b.parts.push(pt);it.keys.add(k);SB.dirty.add(b);}
+function sbGeom(b){const live=b.parts.filter(p=>p.it.live);if(!live.length)return null;const ctr=new V3();live.forEach(p=>ctr.add(p.ctr));ctr.multiplyScalar(1/live.length);
+  const rng=p=>{const g=p.it.o.geometry,tot=g.index?g.index.count:g.attributes.position.count;const s=Math.max(0,p.s),e=Math.min(tot,p.c===Infinity?tot:s+p.c);return [s,e];};
+  let nv=0,ni=0;for(const p of live){const [s,e]=rng(p);nv+=p.it.o.geometry.attributes.position.count;ni+=e-s;}
+  const g0=live[0].it.o.geometry,hasUV=!b.outline&&!!g0.attributes.uv,hasUV2=!b.outline&&!!g0.attributes.uv2,hasN=b.outline||!!g0.attributes.normal;
+  const P=new Float32Array(nv*3),N=hasN?new Float32Array(nv*3):null,U=hasUV?new Float32Array(nv*2):null,U2=hasUV2?new Float32Array(nv*2):null,C=b.outline?null:new Float32Array(nv*4),RM=b.cm.userData.rm?new Float32Array(nv*2):null,E=b.cm.userData.em?new Float32Array(nv*3):null,I=new Uint32Array(ni);
+  const m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v=new V3(),col=new THREE.Color();let vo=0,io=0;
+  for(const p of live){const g=p.it.o.geometry,pa=g.attributes.position,na=b.outline?(g.attributes.onormal||g.attributes.normal):g.attributes.normal,n=pa.count;
+    m4.copy(p.M);m4.elements[12]-=ctr.x;m4.elements[13]-=ctr.y;m4.elements[14]-=ctr.z;nm.getNormalMatrix(m4);const flip=m4.determinant()<0;
+    if(C){if(p.m.color)col.copy(p.m.color);else col.setRGB(1,1,1);if(p.tint)col.multiply(p.tint);}
+    const al=p.m&&p.m.transparent?p.m.opacity:1,ro=p.m?p.m.roughness:1,me=p.m?p.m.metalness:0,ei=p.m&&p.m.emissive?p.m.emissiveIntensity:0,er=ei&&p.m.emissive.r*ei,eg=ei&&p.m.emissive.g*ei,eb=ei&&p.m.emissive.b*ei;
+    for(let i=0;i<n;i++){const j=vo+i;v.fromBufferAttribute(pa,i).applyMatrix4(m4);P[j*3]=v.x;P[j*3+1]=v.y;P[j*3+2]=v.z;
+      if(N&&na){v.fromBufferAttribute(na,i).applyMatrix3(nm).normalize();N[j*3]=v.x;N[j*3+1]=v.y;N[j*3+2]=v.z;}
+      if(U){const ur=p.uvR;let x=g.attributes.uv.getX(i),y=g.attributes.uv.getY(i);if(ur){x=ur[0]+Math.min(1,Math.max(0,x))*ur[2];y=ur[1]+Math.min(1,Math.max(0,y))*ur[3];}else if(p.uvT){x=x*p.uvT[0]+p.uvT[2];y=y*p.uvT[1]+p.uvT[3];}U[j*2]=x;U[j*2+1]=y;}
+      if(U2){U2[j*2]=g.attributes.uv2.getX(i);U2[j*2+1]=g.attributes.uv2.getY(i);}
+      if(C){C[j*4]=col.r;C[j*4+1]=col.g;C[j*4+2]=col.b;C[j*4+3]=al;}if(RM){RM[j*2]=ro;RM[j*2+1]=me;}if(E){E[j*3]=er;E[j*3+1]=eg;E[j*3+2]=eb;}}
+    const [s,e]=rng(p),ix=g.index?g.index.array:null;
+    for(let i=s;i+2<e;i+=3){const a=ix?ix[i]:i,b2=ix?ix[i+1]:i+1,c=ix?ix[i+2]:i+2;I[io++]=a+vo;I[io++]=(flip?c:b2)+vo;I[io++]=(flip?b2:c)+vo;}
+    vo+=n;}
+  const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(P,3));if(N)bg.setAttribute(b.outline?'onormal':'normal',new THREE.BufferAttribute(N,3));
+  if(U)bg.setAttribute('uv',new THREE.BufferAttribute(U,2));if(U2)bg.setAttribute('uv2',new THREE.BufferAttribute(U2,2));if(C)bg.setAttribute('color',new THREE.BufferAttribute(C,4));if(RM)bg.setAttribute('sbRM',new THREE.BufferAttribute(RM,2));if(E)bg.setAttribute('sbE',new THREE.BufferAttribute(E,3));
+  bg.setIndex(new THREE.BufferAttribute(io<I.length?I.slice(0,io):I,1));bg.computeBoundingSphere();bg.computeBoundingBox();return {bg,ctr};}
+function sbRebuild(){for(const b of SB.dirty){b.parts=b.parts.filter(p=>p.it.live);const r=sbGeom(b);
+    if(b.mesh){scene.remove(b.mesh);b.mesh.geometry.dispose();if(b.outline){const i=OUTLINE.list.indexOf(b.mesh);if(i>=0)OUTLINE.list.splice(i,1);}b.mesh=null;}
+    if(!r)continue;const m=new THREE.Mesh(r.bg,b.cm);m.position.copy(r.ctr);m.matrixAutoUpdate=false;m.updateMatrix();m.renderOrder=b.ro;m.userData.sbBatch=true;b.level=r.ctr.y>26?'bar':'cafe';m.userData.noBatch=true;
+    if(b.outline){m.userData.isOutline=true;m.visible=OUTLINE.on&&!SB.vrLite;OUTLINE.list.push(m);}
+    scene.add(m);m.updateMatrixWorld(true);b.mesh=m;}
+  SB.dirty.clear();if(SB.level)sbShowLevel();}
+function sbShowLevel(){if(SB.vrLite)sbLights();for(const b of SB.batches.values())if(b.mesh)b.mesh.visible=b.level===SB.level&&(!b.outline||OUTLINE.on&&!SB.vrLite);}
+function sbRelease(it){it.live=false;it.o.layers.set(0);if(it.ol)it.ol.layers.set(0);for(const k of it.keys){const b=SB.batches.get(k);if(b)SB.dirty.add(b);}}
+function sbTick(){const now=performance.now();
+  if(SB.state==='wait'){if(!SB.t0)SB.t0=now;if(now-SB.t0>2000)sbStart();return;}
+  if(SB.state==='snap'){if(now-SB.t0>4500&&SB.frames>2){SB.state='run';SB.t=now;sbBuildAll();}SB.frames++;return;}
+  {const lv=space==='bar'?'bar':'cafe';if(SB.level!==lv){SB.level=lv;sbShowLevel();}} // the café and the bar never see each other: skip the other floor's batches
+  if(now-SB.t<500)return;SB.t=now;
+  for(const it of SB.items){if(!it.live)continue;const o=it.o;
+    if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
+  if(SB.dirty.size){sbRebuild();SB.items=SB.items.filter(it=>it.live);}}
+// VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
+// VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
+// The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
+const SB_LK=6;
+function sbLights(){const ls=[];scene.children.forEach(o=>{if(o.isPointLight){if(o.userData.sbI==null)o.userData.sbI=o.intensity;ls.push(o);}});
+  if(!SB.vrLite){for(const l of ls){l.visible=true;l.intensity=l.userData.sbI;}return;}
+  const C=SB.level==='bar'?new V3(0,53,34):new V3(12,1.5,6.5);
+  const rel=ls.filter(l=>l.position.distanceTo(C)<(l.distance||30)+6).sort((a,b)=>b.userData.sbI*(b.distance||10)-a.userData.sbI*(a.distance||10));
+  const keep=rel.slice(0,SB_LK),rest=ls.filter(l=>!keep.includes(l));
+  for(const l of keep){l.visible=true;l.intensity=l.userData.sbI*(rel.length>SB_LK?1.25:1);}
+  let pad=SB_LK-keep.length;for(const l of rest){if(pad>0){l.visible=true;l.intensity=0;pad--;}else l.visible=false;}}
 renderer.setAnimationLoop(tick);
 })();
 </script>
