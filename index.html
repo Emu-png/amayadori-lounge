@@ -102,7 +102,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01b</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01c</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -2854,6 +2854,15 @@ function setupPost(){
   POST.composer=comp;POST.grade=grade;}
 function togglePost(){POST.on=!POST.on;try{localStorage.setItem('amayadori.post',POST.on?'on':'off');}catch(e){}redrawUI();}
 applyGrime(scene);setupPost();
+const COLLIDE=[];
+{const bx=new THREE.Box3(),sz=new V3();for(const y0 of [0,52])scene.children.forEach(o=>{if(!o.isMesh&&!o.isGroup)return;bx.setFromObject(o);if(bx.isEmpty())return;bx.getSize(sz);
+  const thin=Math.min(sz.x,sz.z),long=Math.max(sz.x,sz.z);if(long<3||thin>1||thin<.15)return;
+  if((bx.min.y>y0+.6&&bx.max.y<y0+1.1&&bx.min.y<y0+.95)||(bx.min.y<y0+.05&&bx.max.y>y0+.8&&bx.max.y<y0+1.0))COLLIDE.push(bx.clone());});}
+// keep a point (hand / elbow) out of every counter: push it to the nearest outside face, never downwards
+function pushOutOfCounters(p,m,mt){mt=mt==null?m:mt;for(let pass=0;pass<2;pass++)for(const B of COLLIDE){
+  if(p.x<B.min.x-m||p.x>B.max.x+m||p.y<B.min.y-m||p.y>B.max.y+mt||p.z<B.min.z-m||p.z>B.max.z+m)continue;
+  const c=[[B.max.y+mt-p.y,'y',1],[p.x-(B.min.x-m),'x',-1],[(B.max.x+m)-p.x,'x',1],[p.z-(B.min.z-m),'z',-1],[(B.max.z+m)-p.z,'z',1]].sort((a,b)=>a[0]-b[0])[0];
+  p[c[1]]+=c[2]*c[0];}return p;}
 /* ---------- realism pass 3: in-shader colour grade (works in VR: no extra render passes) ---------- */
 const GRADE_U={uGradeOn:{value:1},uGradeT:{value:0}};
 const GRADE_V='varying vec4 vGrClip;\n',GRADE_F='varying vec4 vGrClip;uniform float uGradeOn;uniform float uGradeT;\n';
@@ -3635,8 +3644,10 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         return out.multiplyScalar(.45).addScaledVector(fwd,-1).addScaledVector(up,-.3);};
       curPL.lerp(pv(1),kk);curPR.lerp(poleR&&leanK>.3?poleR:pv(-1),kk);
       g.updateMatrixWorld(true);
-      solveArm(lUA,lLA,REST_L,tmp.copy(curL).applyMatrix4(g.matrixWorld),curPL);
-      solveArm(rUA,rLA,REST_R,tmp.copy(curR).applyMatrix4(g.matrixWorld),curPR);
+      for(const [UA,LA,REST,cur,pole] of [[lUA,lLA,REST_L,curL,curPL],[rUA,rLA,REST_R,curR,curPR]]){
+        const tW=pushOutOfCounters(cur.clone().applyMatrix4(g.matrixWorld),.075,.035); // wrist + fingers stay above / in front of the counter
+        solveArm(UA,LA,REST,tW,pole);
+        if(COLLIDE.length){const e=LA.getWorldPosition(new V3()),e2=pushOutOfCounters(e.clone(),.05);if(e2.distanceToSquared(e)>1e-6){tW.y+=Math.max(0,e2.y-e.y)+.02;solveArm(UA,LA,REST,pushOutOfCounters(tW,.075,.035),pole);}}}
       // wrists & fingers per pose
       const relax=standPose==='down'&&sitK<.5&&!workKind;
       if(lH)lH.rotation.set(0,relax?.2:0,relax?.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?-.35:.12));
