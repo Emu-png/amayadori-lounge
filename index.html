@@ -56,6 +56,12 @@ button.vr:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 button.wsb{font:inherit;font-size:13px;cursor:pointer;border:1px solid #39ff9e;padding:8px 14px;color:var(--text);background:rgba(57,255,158,.1)}
 button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslink:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .wsurl{font-family:var(--mono);color:var(--text);word-break:break-all}.wscode{font-family:var(--mono);font-size:16px;color:var(--cyan);letter-spacing:.12em}
+.wsrem{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);letter-spacing:0;cursor:pointer}.wsrem input{accent-color:#39ff9e}
+.ailab{font-size:12.5px;color:var(--dim);min-width:5.5em}.aiin{font:inherit;font-size:14px;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--line);padding:7px 10px;flex:1;min-width:12em;max-width:100%;box-sizing:border-box}
+#aitalk{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));border:0;border-radius:999px;padding:12px 22px;font:inherit;font-size:14px;color:#fff;background:rgba(57,255,158,.28);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);cursor:pointer;touch-action:none}
+#aitalk:active{background:rgba(57,255,158,.6)}
+#aitype{position:fixed;z-index:12;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));display:flex;gap:6px}#aitype input{font:inherit;font-size:13px;color:var(--text);background:rgba(40,34,56,.5);border:0;border-radius:999px;padding:8px 14px;width:min(240px,40vw)}
+#aihud{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom,0px));font-size:13px;color:#fff;background:rgba(40,34,56,.5);border-radius:999px;padding:6px 14px;max-width:calc(100vw - 32px)}
 .wslink{all:unset;cursor:pointer;font-size:12px;color:var(--dim);text-decoration:underline;margin-left:8px}
 #arbtn{background:#39ff9e}
 #lovereset{all:unset;cursor:pointer;font-size:12px;color:var(--dim);text-decoration:underline}
@@ -91,9 +97,12 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <button id="home" type="button" hidden>← 行き先を選ぶ</button>
 <div id="tip" hidden>ドラッグで見回す · 光るパネルや床の輪をクリック</div>
 <button id="menuToggle" type="button" hidden>メニューを隠す</button>
+<button id="aitalk" type="button" hidden>🎤 押している間だけ話す（Space）</button>
+<form id="aitype" hidden><input id="aitext" type="text" placeholder="文字で話しかける" autocomplete="off"></form>
+<div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-11-30b</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01b</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -144,7 +153,19 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="namebox" id="wsbox">
       <label>作業スペース：パソコンの画面をお店に持ち込む</label>
       <div class="row"><button id="wsstart" type="button" class="wsb">パソコンの画面をつなぐ</button><span class="status" id="wsstat"></span></div>
+      <div class="row" hidden><label class="wsrem"><input type="checkbox" id="wsremote"> 外出先から使う（留守番モード）</label></div>
+      <div class="hint" id="wsremhelp" hidden>パスワード <b id="wspass" class="wscode"></b> <button id="wsnewpass" type="button" class="wslink">作り直す</button><br>出かける前に、パソコンの送信ページで「外出先から見る（留守番モード）」を選び、このパスワードを入力して共有を始めておいてください。お店を開くと自動でつながります。</div>
       <div class="hint" id="wshelp" hidden>パソコンのブラウザで <b id="wsurl" class="wsurl"></b> を開き、接続コード <b id="wscode" class="wscode"></b> を入力してください。つながると、お店の中で「作業モード」を押した席の前に画面が出ます。<button id="wsnew" type="button" class="wslink">コードを作り直す</button></div>
+    </div>
+    <div class="namebox" id="aibox">
+      <label><input type="checkbox" id="aion"> AIとの会話：マイクで女の子と自由に話す</label>
+      <div id="aibox2" style="display:grid;gap:8px" hidden>
+        <div class="row"><span class="ailab">APIのURL</span><input id="aibase" class="aiin" type="text" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><span class="ailab">APIキー</span><input id="aikey" class="aiin" type="password" autocomplete="off" spellcheck="false" placeholder="kitani のAPIキー"></div>
+        <div class="row"><span class="ailab">モデル</span><select id="aimodel" class="aiin"></select><button id="aimodels" type="button" class="wsb">モデル一覧を取得</button><button id="aitest" type="button" class="wsb">接続テスト</button></div>
+        <div class="row"><label class="wsrem"><input type="checkbox" id="aivoice"> 女の子の返事を声で読み上げる</label><button id="aiclear" type="button" class="wslink">会話の記憶を消す</button></div>
+        <div class="hint" id="aistat">キーはこのブラウザの中だけに保存されます。話すとき：パソコンは Space キーか画面下のボタンを押している間、VRは A ボタン（左手は X）を押している間だけ聞き取ります。</div>
+      </div>
     </div>
     <div class="row">
       <button id="arbtn" class="vr" type="button" disabled hidden>作業モードでVRに入る（手元が見える）</button>
@@ -1920,6 +1941,10 @@ function makeDrink(id){
   }
   return g;
 }
+// the girl sets the drink down where her hand reaches, then slides it the last bit to the spot in front of you
+let DRINK_SLIDE=null;
+function slideDrinkFrom(from){if(!from||!drinkObj)return;const to=drinkObj.position.clone(),st=new V3(from.x,to.y,from.z);if(st.distanceTo(to)<.03)return;drinkObj.position.copy(st);DRINK_SLIDE={from:st,to,t:0,d:Math.min(.9,.35+st.distanceTo(to)*1.2)};}
+function updateDrinkSlide(dt){const S=DRINK_SLIDE;if(!S||!drinkObj){DRINK_SLIDE=null;return;}S.t+=dt;const k=Math.min(1,S.t/S.d),e=k*k*(3-2*k);drinkObj.position.lerpVectors(S.from,S.to,e);if(k>=1)DRINK_SLIDE=null;}
 function placeDrink(){if(!drinkObj)return;const s=SPACES[space].seats[seatIdx];drinkObj.position.copy(s.drink);drinkObj.rotation.y=s.yaw;}
 
 /* breath guide */
@@ -2138,7 +2163,7 @@ function answerChoice(i){if(!choiceQ)return;setFocus(choiceOwner);const Q=choice
   if(Q.onAnswer){Q.onAnswer(i);return;}
   caption(staffName()+'「'+o[2]+'」',7);if(o[1]>=4)spawnHearts(4);addLove(o[1]);}
 function updateChoice(dt){if(!choiceQ)return;choiceT+=dt;if(choiceT>25)setFocus(choiceOwner);if(choiceT>25&&choiceQ.onTimeout){const Q=choiceQ;choiceQ=null;choicePanel.visible=false;Q.onTimeout();return;}if(choiceT>25){choiceQ=null;choicePanel.visible=false;caption(staffName()+'「{smile}……ふふ、答えはまた今度でいいですよ」',5);}}
-function askQuestion(){const st=loveStage();if(st<2||choiceQ)return false;
+function askQuestion(){const st=loveStage();if(st<2||choiceQ||(window.AI_ON&&window.AI_ON()))return false;
   let pool=QUESTIONS.filter(q=>q.min<=st&&!LOVE.asked.includes(q.id));
   if(!pool.length){LOVE.asked=[];pool=QUESTIONS.filter(q=>q.min<=st);}
   const Q=pick(pool);LOVE.asked.push(Q.id);saveLove();return showChoice(Q);}
@@ -2262,7 +2287,7 @@ function order(d){
   LOVE.drinks[d.id]=(LOVE.drinks[d.id]||0)+1;const now=Date.now();if(now-LOVE.orderAt>60000){LOVE.orderAt=now;addLove(3);}else saveLove();redrawUI();
   audio.chime();caption(isUsual?staffName()+'「{smile}はい、いつものですね。{name}の好きな味、ちゃんと覚えてますよ」':staffName()+d.line);
   if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
-  const make=()=>{if(drinkObj)scene.remove(drinkObj);drinkObj=makeDrink(d.id);scene.add(drinkObj);placeDrink();addOutlines(drinkObj);};
+  const make=from=>{if(drinkObj)scene.remove(drinkObj);drinkObj=makeDrink(d.id);scene.add(drinkObj);placeDrink();addOutlines(drinkObj);slideDrinkFrom(from);};
   const st=staffOf(FOCUS);
   // she makes it in front of you when you sit at her counter seat
   if(st&&st.prepare&&!SPACES[space].seats[seatIdx].entry&&st.prepare(d.id,make,seatIdx))return;
@@ -2340,7 +2365,7 @@ function updateVRPointers(){
   }
   const s=renderer.xr.getSession();
   if(s&&WORK.on){let st=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&gp.buttons[3]&&gp.buttons[3].pressed)st=true;}if(st&&!WORK.stLatch){WORK.stLatch=true;wsRecenter();}else if(!st)WORK.stLatch=false;}
-  if(s){let ab=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&((gp.buttons[4]&&gp.buttons[4].pressed)||(gp.buttons[5]&&gp.buttons[5].pressed)))ab=true;}
+  if(s){let ab=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&(((gp.buttons[4]&&gp.buttons[4].pressed)&&!AI.on)||(gp.buttons[5]&&gp.buttons[5].pressed)))ab=true;}aiXrButtons(s);
     if(ab&&!MENU.latch){MENU.latch=true;toggleMenu();}else if(!ab)MENU.latch=false;}
   if(s)for(const src of s.inputSources){if(src.handedness!=='right'||!src.gamepad)continue;const ax=src.gamepad.axes.length>=4?src.gamepad.axes[2]:(src.gamepad.axes[0]||0);
     if(Math.abs(ax)>.7&&!snapLatch){snapLatch=true;rig.rotation.y-=Math.sign(ax)*Math.PI/6;}else if(Math.abs(ax)<.3)snapLatch=false;}
@@ -2383,6 +2408,14 @@ const wsSaveNow=()=>{try{localStorage.setItem(WS_KEY,JSON.stringify(WS_SAVE));}c
 Object.assign(WORK,{code:null,peer:null,call:null,call2:null,conn:null,live:false,live2:false,status:'',calib:false});
 if(!/^\d{6}$/.test(WS_SAVE.code||'')){WS_SAVE.code=String(Math.floor(100000+Math.random()*900000));wsSaveNow();}
 WORK.code=WS_SAVE.code;
+const WS_PASS_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const wsMakePass=()=>{const a=crypto.getRandomValues(new Uint8Array(12));return [...a].map(v=>WS_PASS_CH[v%WS_PASS_CH.length]).join('');};
+if(!/^[A-Z0-9]{12}$/.test(WS_SAVE.rpass||'')){try{WS_SAVE.rpass=wsMakePass();wsSaveNow();}catch(e){}}
+const wsPassFmt=()=>(WS_SAVE.rpass||'').match(/.{1,4}/g).join('-');
+const _hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const wsSha=async t=>_hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+const wsHmac=async(key,msg)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return _hex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(msg)));};
+async function wsPeerId(){if(WS_SAVE.remote&&crypto.subtle)return 'amayadori-r-'+(await wsSha('amayadori-id:'+WS_SAVE.rpass)).slice(0,24);return 'amayadori-ws-'+WORK.code;}
 const WS_URL=new URL('share.html',location.href).href;
 const wsVideo=document.createElement('video');wsVideo.muted=true;wsVideo.playsInline=true;wsVideo.autoplay=true;
 wsVideo.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(wsVideo);
@@ -2392,8 +2425,8 @@ function wsDrawPh(){const g=wsPh.getContext('2d'),W=1280,H=720;g.fillStyle='#0d0
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffc27a';g.font=`700 52px ${JPFONT}`;g.fillText('パソコンの画面を待っています',W/2,170);
   g.fillStyle='#98a0bd';g.font=`30px ${JPFONT}`;g.fillText('パソコンのブラウザで次のページを開いてください',W/2,280);
   g.fillStyle='#eef3ff';g.font=`34px "Share Tech Mono",monospace`;let u=WS_URL;while(g.measureText(u).width>W-120&&u.length>10)u='…'+u.slice(2);g.fillText(u,W/2,340);
-  g.fillStyle='#98a0bd';g.font=`30px ${JPFONT}`;g.fillText('接続コード',W/2,440);
-  g.fillStyle='#3ef2ff';g.font=`700 110px "Share Tech Mono",monospace`;g.fillText(WORK.code.slice(0,3)+' '+WORK.code.slice(3),W/2,530);
+  g.fillStyle='#98a0bd';g.font=`30px ${JPFONT}`;g.fillText(WS_SAVE.remote?'留守番モードのパスワード':'接続コード',W/2,440);
+  g.fillStyle='#3ef2ff';g.font=WS_SAVE.remote?`700 76px "Share Tech Mono",monospace`:`700 110px "Share Tech Mono",monospace`;g.fillText(WS_SAVE.remote?wsPassFmt():WORK.code.slice(0,3)+' '+WORK.code.slice(3),W/2,530);
   g.fillStyle='#ff7ab6';g.font=`28px ${JPFONT}`;g.fillText(WORK.status||'',W/2,640);wsPhTex.needsUpdate=true;}
 const wsGroup=new THREE.Group();wsGroup.visible=false;scene.add(wsGroup);wsGroup.rotation.order='YXZ';
 const WS_ANCHOR={p:new V3(0,1.3,0),yaw:0,set:false};let WS_FREE=null;
@@ -2444,13 +2477,13 @@ function wsUpdateMenu(){const st=$('wsstat');if(st)st.textContent=WORK.status;co
 wsVideo.addEventListener('resize',wsLayout);wsVideo.addEventListener('loadedmetadata',wsLayout);
 const wsBoost=pc=>{try{for(const s of pc.getSenders()){if(!s.track||s.track.kind!=='video')continue;const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';s.setParameters(p).catch(()=>{});}}catch(e){}};
 let wsRetry=null;
-function wsStart(){
+async function wsStart(){
   if(WORK.peer&&!WORK.peer.destroyed)return;clearTimeout(wsRetry);
   if(!window.Peer){wsSetStatus('接続の仕組みを読み込めませんでした。ページを再読み込みしてください。');return;}
   WS_SAVE.on=true;wsSaveNow();wsSetStatus('準備中…');
-  const p=new Peer('amayadori-ws-'+WORK.code,{debug:0});WORK.peer=p;wsUpdateMenu();
-  p.on('open',()=>wsSetStatus(WORK.live?'接続中：パソコンの画面を受信しています':'待機中：パソコンからの接続を待っています'));
-  p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',d=>{if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
+  const pid=await wsPeerId();if(WORK.peer&&!WORK.peer.destroyed)return;const p=new Peer(pid,{debug:0});WORK.peer=p;wsUpdateMenu();
+  p.on('open',()=>wsSetStatus(WORK.live?'接続中：パソコンの画面を受信しています':(WS_SAVE.remote?'待機中（留守番モード）：自宅のパソコンからの接続を待っています':'待機中：パソコンからの接続を待っています')));
+  p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',async d=>{if(d&&d.challenge&&crypto.subtle){try{conn.send({auth:await wsHmac(WS_SAVE.remote?WS_SAVE.rpass:WORK.code,String(d.challenge))});}catch(e){}return;}if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
   p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
     call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
       const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});
@@ -2480,7 +2513,7 @@ const WORK_LINES={
 function workServe(){setFocus(pickServer());caption(staffName()+'「'+pick(WORK_LINES.serve)+'」',6);
   const d=DRINKS.find(x=>x.id===(usualDrink()||'coffee'))||DRINKS[0];
   if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
-  const make=()=>{if(drinkObj)scene.remove(drinkObj);drinkObj=makeDrink(d.id);scene.add(drinkObj);placeDrink();addOutlines(drinkObj);};
+  const make=from=>{if(drinkObj)scene.remove(drinkObj);drinkObj=makeDrink(d.id);scene.add(drinkObj);placeDrink();addOutlines(drinkObj);slideDrinkFrom(from);};
   const st=staffOf(FOCUS);if(st&&st.prepare&&seatIdx===SPACES[space].spawn&&st.prepare(d.id,make))return;
   if(st)st.serve();setTimeout(()=>audio.pour(),400);setTimeout(make,1300);}
 function toggleWork(){WORK.on=!WORK.on;wsGroup.visible=WORK.on;if(window.__wsh)ws2Layout();if(WORK.on)wsAnchorNow();WORK.t=0;WORK.nextServe=rand(1500,2100);WORK.nextRest=3000;WORK.hidePanel=WORK.on;
@@ -2492,12 +2525,16 @@ function updateWork(dt){wsCap.mesh.visible=WORK.on&&renderer.xr.isPresenting&&ca
   if(WORK.t>=WORK.nextRest&&!choiceQ){WORK.nextRest+=3000;const pc=presentChars();setFocus(pc.length?pick(pc):'yui');caption(staffName()+'「'+pick(WORK_LINES.rest)+'」',8);}}
 {$('wscode').textContent=WORK.code.slice(0,3)+' '+WORK.code.slice(3);$('wsurl').textContent=WS_URL;
  $('wsstart').addEventListener('click',()=>wsStart());$('wsnew').addEventListener('click',()=>wsNewCode());
+ const remSync=()=>{$('wsremote').checked=!!WS_SAVE.remote;$('wsremhelp').hidden=!WS_SAVE.remote;$('wspass').textContent=wsPassFmt();wsDrawPh();};remSync();
+ const wsRestart=()=>{if(WORK.peer){try{WORK.peer.destroy();}catch(e){}WORK.peer=null;}WORK.live=false;WORK.live2=false;wsRefresh();wsStart();};
+ $('wsremote').addEventListener('change',e=>{WS_SAVE.remote=e.target.checked;wsSaveNow();remSync();wsRestart();});
+ $('wsnewpass').addEventListener('click',()=>{WS_SAVE.rpass=wsMakePass();wsSaveNow();remSync();if(WS_SAVE.remote)wsRestart();});
  if(WS_SAVE.on)setTimeout(wsStart,800);wsDrawPh();wsLayout();}
 
 /* ---------- arrival ---------- */
 function enter(sp){
   audio.init();active=true;kissDone=false;lapDone=false;sessionT=0;invitedThisVisit=false;nextThunder=rand(240,480);$('menu').hidden=true;
-  const flat=!renderer.xr.isPresenting;$('home').hidden=!flat;$('tip').hidden=!flat;$('dbgToggle').hidden=!flat;$('menuToggle').hidden=!flat;syncMenuBtn();
+  const flat=!renderer.xr.isPresenting;$('home').hidden=!flat;$('tip').hidden=!flat;$('dbgToggle').hidden=!flat;$('menuToggle').hidden=!flat;syncMenuBtn();aiSyncUI();
   for(const r of robots)if(r.resetHome)r.resetHome();space=sp;seatIdx=entryIdx(sp);if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
   registerVisit();applySeat();beginArrival(sp);
   fade={t:0,phase:'in'};blackout.material.opacity=1;
@@ -2507,7 +2544,7 @@ document.querySelectorAll('.dest').forEach(b=>b.addEventListener('click',()=>ent
  const rb=$('lovereset');let armed=false;rb.addEventListener('click',()=>{if(!armed){armed=true;rb.textContent='もう一度押すとリセットします';setTimeout(()=>{armed=false;rb.textContent='関係をリセット';},4000);return;}
    armed=false;rb.textContent='リセットしました';for(const id of CHAR_IDS)Object.assign(LOVES[id],{pts:0,visits:0,last:0,drinks:{},orderAt:0,asked:[],answers:{},letters:[],unread:[],memories:[]});saveLove();updateLoveStat();redrawUI();});
  updateLoveStat();}
-$('home').addEventListener('click',()=>{active=false;$('menu').hidden=false;$('home').hidden=true;$('tip').hidden=true;$('dbgToggle').hidden=true;$('menuToggle').hidden=true;$('debug').hidden=true;setHover(null);});
+$('home').addEventListener('click',()=>{active=false;$('menu').hidden=false;$('home').hidden=true;$('tip').hidden=true;$('dbgToggle').hidden=true;$('menuToggle').hidden=true;$('debug').hidden=true;$('aitalk').hidden=true;$('aitype').hidden=true;setHover(null);});
 $('menuToggle').addEventListener('click',()=>toggleMenu());
 /* ---------- test panel (top right) ---------- */
 {const BANDS=[null,'evening','night','late','dawn','day'],BAND_JP={evening:'夕方〜夜（18〜22時）',night:'夜（22〜1時）',late:'深夜（1〜4時）',dawn:'明け方（4〜6時）',day:'昼（6〜18時）'};let bi=0,resetArmed=false;
@@ -2606,7 +2643,7 @@ function tick(){
   }else{rig.rotation.y+=dt*.03;}
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
   vrCap.mesh.visible=xr&&active&&capT>0&&!WORK.on;
-  updatePlayer(dt);updateHands(dt,xr);
+  updatePlayer(dt);updateHands(dt,xr);updateDrinkSlide(dt);
   if(veilT>0){veilT-=dt;const e=3.4-veilT,v=e<.7?e/.7:veilT<.9?Math.max(0,veilT/.9):1;if(!fade){blackout.material.color.setHex(0x2a0a18);blackout.material.opacity=v*.88;}}
   else if(!fade){blackout.material.color.setHex(0);if(blackout.material.opacity>0&&blackout.material.opacity<.9)blackout.material.opacity=0;}
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;
@@ -3135,6 +3172,86 @@ function wsHandleHover(){ // the bar grows / corners appear when a hand or point
     S.near+=((near?1:0)-S.near)*.25;S.handle.material.opacity=.55+.4*S.near;S.handle.scale.set(1+.3*S.near,1+.25*S.near,1);
     const cw=cnr||HANDS.some(H=>H.grab&&H.grab.S===S&&H.grab.type==='resize')||(WSG.ray&&WSG.ray.S===S&&WSG.ray.kind==='resize')?.95:(WORK.on?.35:0);for(const c of S.corners)c.material.opacity+=(cw-c.material.opacity)*.25;}}
 
+/* ---------- voice chat with the girls: push-to-talk -> speech recognition -> LLM (OpenAI-compatible API, e.g. kitani) -> spoken reply ---------- */
+const AI_KEY='amayadori.ai';
+const AI=Object.assign({on:false,base:'https://api.kitani.ai/v1',key:'',model:'',voice:true},(()=>{try{return JSON.parse(localStorage.getItem(AI_KEY))||{};}catch(e){return {};}})());
+const aiSave=()=>{try{localStorage.setItem(AI_KEY,JSON.stringify({on:AI.on,base:AI.base,key:AI.key,model:AI.model,voice:AI.voice}));}catch(e){}};
+const AI_HIST_KEY=id=>'amayadori.ai.hist.'+id;
+const aiHist=id=>{try{return JSON.parse(localStorage.getItem(AI_HIST_KEY(id)))||[];}catch(e){return [];}};
+const aiHistSave=(id,h)=>{try{localStorage.setItem(AI_HIST_KEY(id),JSON.stringify(h.slice(-24)));}catch(e){}};
+const AI_STATE={listening:false,busy:false,rec:null,text:'',interim:''};window.AI_ON=()=>AI.on;
+const AI_PERSONA={
+  yui:'あなたは「ユイ」。25歳の女性で、雨の止まない近未来都市の路地裏にあるカフェ「雨音」の店主。夜はビルの屋上の空中バー「宵闇」でバーテンダーもしている。落ち着いていて穏やか、丁寧な言葉づかいの中に少し照れ屋でお茶目なところがある。コーヒーと雨の音が好き。お客さまをよく見ていて、さりげなく気づかう。',
+  miya:'あなたは「みや」。25歳の女性で、近未来都市のカフェ「雨音」と空中バー「宵闇」で働く店員。明るく人懐っこく、少しくだけた話し方をする。好奇心旺盛でよく笑う。店主のユイを慕っている。'};
+const AI_STAGE_TONE=['初対面のお客さま。礼儀正しく、少し距離がある。','顔なじみの常連さん。親しみを込めて話す。','気になる人。会えるとうれしく、ときどき照れる。','特別な人。素直に好意が出る。甘えることもある。','恋人。親密で愛情を隠さない。ただし店の中なので節度は保つ。'];
+function aiSystem(id){setFocus(id);const st=loveStage(),drink=drinkObj?'（テーブルにはさっき出した飲み物がある）':'';
+  const band={evening:'夕方から夜',night:'夜',late:'深夜',dawn:'明け方',day:'昼'}[timeBand()]||'夜';
+  const mem=(memoryLines()||[]).slice(0,6).join(' / ');
+  return [AI_PERSONA[id],
+    `今いる場所：${SPACES[space].name}（${SPACES[space].seats[seatIdx].name}にお客さまが座っている）。時間帯：${band}。外は雨。${drink}`,
+    `お客さまの呼び方：「${callName()}」。関係：${STAGE_NAMES[st-1]}（${AI_STAGE_TONE[st-1]}）`,
+    mem?`これまでのお客さまとの思い出：${mem}`:'',
+    'ルール：あなたは画面の中の店員としてお客さまと声で会話している。返事は日本語の話し言葉で、1〜3文、80文字以内。AIや設定の話はしない。性的な内容や暴力的な内容には乗らず、やんわり話題を変える。',
+    '出力は必ず次のJSONだけ：{"line":"セリフ","expr":"smile|shy|pout|worry|wink|surprise|none","love":-1〜2の整数} 。love はお客さまの言葉がうれしければ1〜2、失礼なら-1、普通は0。'].filter(Boolean).join('\n');}
+function aiParse(txt){let m=String(txt||'').replace(/```json|```/g,'').match(/\{[\s\S]*\}/);try{if(m){const o=JSON.parse(m[0]);if(o&&o.line)return o;}}catch(e){}
+  const line=String(txt||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim().split('\n').filter(Boolean).pop()||'';return {line,expr:'none',love:0};}
+function aiSpeak(text){if(!AI.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=1.05;u.pitch=FOCUS==='miya'?1.35:1.2;
+  const v=speechSynthesis.getVoices().filter(v=>/ja/i.test(v.lang));const fem=v.find(x=>/female|女性|kyoko|haruka|nanami|mizuki|sayaka/i.test(x.name));if(fem||v[0])u.voice=fem||v[0];speechSynthesis.speak(u);}catch(e){}}
+async function aiAsk(said){
+  if(!said||!said.trim())return;if(!AI.key||!AI.model){caption('（会話AIの設定がまだです。最初の画面の「AIとの会話」でAPIキーとモデルを設定してください）',6);return;}
+  const pc=presentChars();const id=pc.includes(FOCUS)?FOCUS:(pc[0]||'yui');setFocus(id);const st=staffOf(id);
+  const hist=aiHist(id);AI_STATE.busy=true;aiHud('考え中…');if(st&&st.express)st.express('worry');
+  const messages=[{role:'system',content:aiSystem(id)},...hist,{role:'user',content:said}];
+  try{const r=await fetch(AI.base.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI.key},
+      body:JSON.stringify({model:AI.model,messages,temperature:.8,max_tokens:300})});
+    if(!r.ok){const t=await r.text().catch(()=>'');throw new Error('HTTP '+r.status+' '+t.slice(0,120));}
+    const j=await r.json(),txt=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;const o=aiParse(txt);
+    const expr=['smile','shy','pout','worry','wink','surprise'].includes(o.expr)?'{'+o.expr+'}':'';
+    caption(staffName()+'「'+expr+o.line+'」',Math.max(5,o.line.length*.18));aiSpeak(o.line);
+    const dl=Math.max(-1,Math.min(2,parseInt(o.love)||0));if(dl)addLove(dl);
+    hist.push({role:'user',content:said},{role:'assistant',content:JSON.stringify({line:o.line,expr:o.expr||'none',love:dl})});aiHistSave(id,hist);aiHud('');}
+  catch(e){aiHud('');caption('（会話AIに接続できませんでした：'+String(e.message||e).slice(0,90)+'）',8);}
+  AI_STATE.busy=false;}
+// speech recognition (push-to-talk)
+const AI_SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function aiListenStart(){if(!AI.on||AI_STATE.listening||AI_STATE.busy||!active)return;
+  if(!AI_SR){aiHud('');caption('（このブラウザでは音声認識が使えません。パソコン画面では下の入力欄に文字で話しかけられます）',6);return;}
+  try{speechSynthesis&&speechSynthesis.cancel();}catch(e){}
+  const rec=new AI_SR();rec.lang='ja-JP';rec.interimResults=true;rec.continuous=true;AI_STATE.text='';AI_STATE.interim='';AI_STATE.rec=rec;AI_STATE.listening=true;aiHud('聞いています…');
+  rec.onresult=ev=>{let fin='',mid='';for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=r[0].transcript;else mid+=r[0].transcript;}AI_STATE.text=fin;AI_STATE.interim=mid;aiHud('聞いています… '+(fin+mid));};
+  rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')caption('（マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください）',6);};
+  rec.onend=()=>{const said=(AI_STATE.text+AI_STATE.interim).trim();AI_STATE.listening=false;AI_STATE.rec=null;aiHud('');if(said)aiAsk(said);};
+  try{rec.start();}catch(e){AI_STATE.listening=false;}}
+function aiListenStop(){if(AI_STATE.rec){try{AI_STATE.rec.stop();}catch(e){}}}
+// HUD: a small status line (DOM on desktop, the VR caption strip in VR)
+function aiHud(t){const el=$('aihud');if(el){el.textContent=t;el.hidden=!t;}if(renderer.xr.isPresenting&&t){vrCapText=t;vrCap.redraw();capT=Math.max(capT,1.2);}}
+// desktop: hold Space, or hold the on-screen button
+addEventListener('keydown',e=>{if(e.code==='Space'&&AI.on&&active&&!e.repeat&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))){e.preventDefault();aiListenStart();}});
+addEventListener('keyup',e=>{if(e.code==='Space'&&AI.on){aiListenStop();}});
+{const b=$('aitalk');b.addEventListener('pointerdown',e=>{e.preventDefault();aiListenStart();});b.addEventListener('pointerup',()=>aiListenStop());b.addEventListener('pointerleave',()=>aiListenStop());
+ const f=$('aitype');f.addEventListener('submit',e=>{e.preventDefault();const i=$('aitext');const v=i.value.trim();i.value='';if(v)aiAsk(v);});}
+// VR: hold A (right) or X (left)
+function aiXrButtons(s){if(!AI.on||!s)return;let held=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&gp.buttons[4]&&gp.buttons[4].pressed)held=true;}
+  if(held&&!AI_STATE.vrHeld){AI_STATE.vrHeld=true;aiListenStart();}else if(!held&&AI_STATE.vrHeld){AI_STATE.vrHeld=false;aiListenStop();}}
+function aiSyncUI(){const on=AI.on&&active&&!renderer.xr.isPresenting;$('aitalk').hidden=!on;$('aitype').hidden=!on;}
+// settings on the start screen
+{const on=$('aion'),base=$('aibase'),key=$('aikey'),model=$('aimodel'),voice=$('aivoice'),st=$('aistat');
+ on.checked=AI.on;base.value=AI.base;key.value=AI.key;voice.checked=AI.voice;
+ const setModels=list=>{model.innerHTML='';for(const m of list){const o=document.createElement('option');o.value=m;o.textContent=m;model.appendChild(o);}if(AI.model&&!list.includes(AI.model)){const o=document.createElement('option');o.value=AI.model;o.textContent=AI.model;model.prepend(o);}model.value=AI.model||list[0]||'';};
+ setModels(AI.model?[AI.model]:[]);
+ const save=()=>{AI.on=on.checked;AI.base=base.value.trim()||'https://api.kitani.ai/v1';AI.key=key.value.trim();AI.model=model.value;AI.voice=voice.checked;aiSave();$('aibox2').hidden=!AI.on;aiSyncUI();};
+ [on,base,key,model,voice].forEach(el=>el.addEventListener('change',save));$('aibox2').hidden=!AI.on;
+ $('aimodels').addEventListener('click',async()=>{save();st.textContent='モデル一覧を取得中…';
+   try{const r=await fetch(AI.base.replace(/\/+$/,'')+'/models',{headers:{'Authorization':'Bearer '+AI.key}});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+     const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean).sort();if(!ids.length)throw new Error('一覧が空でした');
+     setModels(ids);const q=ids.find(x=>/qwen/i.test(x)&&/3\.8/.test(x)&&/27b/i.test(x))||ids.find(x=>/qwen/i.test(x));if(q&&!AI.model)model.value=q;save();st.textContent=ids.length+'個のモデルが見つかりました。使うモデルを選んでください。';}
+   catch(e){st.textContent='取得できませんでした（'+String(e.message||e).slice(0,80)+'）。APIのURLとキーを確認してください。ブラウザからの直接の呼び出しが許可されていない場合もあります。';}});
+ $('aitest').addEventListener('click',async()=>{save();st.textContent='接続テスト中…';
+   try{const r=await fetch(AI.base.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI.key},body:JSON.stringify({model:AI.model,messages:[{role:'user',content:'「こんばんは」とだけ返してください。'}],max_tokens:20})});
+     if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text().catch(()=>'')).slice(0,100));const j=await r.json();st.textContent='接続できました：'+String(j.choices[0].message.content).slice(0,40);}
+   catch(e){st.textContent='接続できませんでした（'+String(e.message||e).slice(0,120)+'）';}});
+ $('aiclear').addEventListener('click',()=>{for(const id of CHAR_IDS)try{localStorage.removeItem(AI_HIST_KEY(id));}catch(e){}st.textContent='会話の記憶を消しました。';});}
+
 /* ---------- VRoid staff (staff.glb, VRM 0.0) ---------- */
 const STAFF_PLAN={
   cafe:{home:new V3(16.06,0,6),yaw:-Math.PI/2,axis:new V3(0,0,1),range:1.6,lane:[2.7,9.6],
@@ -3293,7 +3410,9 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         else make=[walk(at(-.6,35.45)),turn(B2),wk('reach',1.3),turn(F),walk(at(-.6,34.86)),snd,wk('pour',3.0,0xc0661a)];
       }
       if(o.char==='miya'&&id!=='coffee'){const col=id==='mock'?0x5ff0ff:id==='tea'?0xd08a2a:0xc0661a;make=[walk(H.clone()),turn(F),snd,wk('pour',3.2,col)];}
-      let finish=[walk(serveAt.clone()),turn(F),wk('place',1.0),doF(()=>{o._carry=null;serveT=1.8;smile();done();}),{t:'wait',d:1.0},walk(H.clone()),turn(F)]; // set it down in front of you
+      const handAt=()=>{if(!lH)return null;const w=lH.getWorldPosition(new V3());return w;};
+      const spot=(seatI!=null?SPACES[sp].seats[seatI]:SPACES[sp].seats[SPACES[sp].spawn]).drink.clone();
+      let finish=[walk(serveAt.clone()),turn(F),doF(()=>{o._placeAt=spot;}),wk('place',1.3),doF(()=>{const h=handAt();o._carry=null;o._placeAt=null;serveT=1.8;smile();done(h);}),{t:'wait',d:1.0},walk(H.clone()),turn(F)]; // set it down in front of you
       const S=seatI!=null?SPACES[sp].seats[seatI]:null;
       if(S&&seatI!==SPACES[sp].spawn&&!S.entry){ // carry it out to a window / table / terrace seat along the staff's walking route
         const mx=sp==='cafe'?RX:RXB,mz=sp==='cafe'?RZ:RZB,pts=TOUR[sp].filter(Array.isArray).map(a=>new V3(mx(a[0]),Y0,mz(a[1]))),out=[];
@@ -3302,7 +3421,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         const near=c=>Math.min(...out.map(q=>q.distanceTo(c)));const stand=near(cands[0])<=near(cands[1])?cands[0]:cands[1];
         let bi=0,bd=1e9;out.forEach((q,k)=>{const d=q.distanceTo(stand);if(d<bd){bd=d;bi=k;}});const route=out.slice(0,bi+1);
         const faceY=Math.atan2(S.drink.x-stand.x,S.drink.z-stand.z),low=S.drink.y<.88;
-        finish=[...route.map(q=>walk(q.clone())),walk(stand),turn(faceY),wk(low?'placeLow':'place',1.1),doF(()=>{o._carry=null;serveT=1.8;smile();done();}),{t:'wait',d:1.0},
+        finish=[...route.map(q=>walk(q.clone())),walk(stand),turn(faceY),doF(()=>{o._placeAt=S.drink.clone();}),wk(low?'placeLow':'place',1.3),doF(()=>{const h=handAt();o._carry=null;o._placeAt=null;serveT=1.8;smile();done(h);}),{t:'wait',d:1.0},
           ...route.slice().reverse().map(q=>walk(q.clone())),walk(H.clone()),turn(F)];}
       plan([...fetch,...make,...finish]);nextWander=Math.max(nextWander,rand(15,25));return true;},
     isSeated(){return sitK>.5;},
@@ -3464,7 +3583,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       workK+=((workKind?1:0)-workK)*Math.min(1,dt*3);
       leanK+=((sitK>.5&&sitPose==='lean'?1:0)-leanK)*Math.min(1,dt*1.8);
       const poseDef=sitK>.5?ARM_POSES[sitPose==='lap'?'lap':'counter']:ARM_POSES[standPose];
-      const _sd=0;const wantLean=(walkW>.5?-.03:poseDef.lean)-(workKind==='wipelow'?.32:workKind==='wipe'?.12:workKind==='machine'?.05:0)*workK-(sitK>.5&&sitPose==='table'?.08:0)-leanK*.3-lapK*.1-kissK*(.16-.12*lapK)-(o._fk||0)*.3-(workKind==='placeLow'?.22*workK:0);
+      const _sd=0;const wantLean=(walkW>.5?-.03:poseDef.lean)-(workKind==='wipelow'?.32:workKind==='wipe'?.12:workKind==='machine'?.05:0)*workK-(sitK>.5&&sitPose==='table'?.08:0)-leanK*.3-lapK*.1-kissK*(.16-.12*lapK)-(o._fk||0)*.3-((workKind==='place'||workKind==='placeLow')?Math.min(.32,Math.max(0,((o._reach||.5)-.42))*.9+(workKind==='placeLow'?.12:0))*workK:0);
       curLean+=(wantLean-curLean)*Math.min(1,dt*3);
       g.updateMatrixWorld(true);inv.copy(g.matrixWorld).invert();toLocal(headPt,tmp);
       const hy=1.52-.12*sitK-.14*leanK;let yaw=clamp(Math.atan2(tmp.x,tmp.z),-1.3,1.3),pit=clamp(Math.atan2(tmp.y-hy,Math.hypot(tmp.x,tmp.z)),-.5,.45);
@@ -3486,14 +3605,16 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           const lean=new V3();toLocal(base.clone().addScaledVector(f,.4).addScaledVector(lw,.02),lean);dL.lerp(lean,leanK);
           if(head){head.getWorldPosition(va);va.y-=.07;va.addScaledVector(f,.07);va.addScaledVector(lw,-.02);toLocal(va,vb);dR.lerp(vb,leanK);}
           poleR=new V3().addScaledVector(fwd,.35).addScaledVector(new V3(0,1,0),-1).addScaledVector(new V3(fwd.z,0,-fwd.x),-.35);}}
-      if(walkW>.3&&sitK===0){const k=walkW;dL.lerp(new V3(.18,.81,.03-sw*.13),k);dR.lerp(new V3(-.18,.81,.03+sw*.13),k);poleKind='side';}
+      if(walkW>.3&&sitK===0){const k=walkW;if(o._carry)dL.lerp(new V3(.12,1.03,.24),k);else dL.lerp(new V3(.18,.81,.03-sw*.13),k);dR.lerp(new V3(-.18,.81,.03+sw*.13),k);poleKind='side';}
       if(workK>.01){const k=workK,wt=t*2.2;let wl,wr;
         if(workKind==='wipe'){wl=[.13+Math.cos(wt)*.08,.975,.3+Math.sin(wt)*.06];wr=[-.16,.985,.27];}
         else if(workKind==='wipelow'){wl=[.12+Math.cos(wt)*.09,.78,.4+Math.sin(wt)*.06];wr=[-.17,.82,.22];}
         else if(workKind==='wall'){const a2=t*2.6;wl=[.06+Math.cos(a2)*.09,1.32+Math.sin(a2)*.1,.36];wr=[-.19,.83,.04];}
-        else if(workKind==='fetch'){const k2=o._fk||0;wl=[.11,.98-k2*.48,.3+k2*.06];wr=[-.11,.98-k2*.48,.3+k2*.06];}
-        else if(workKind==='placeLow'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI*.5);wl=[.06,.98-k2*.2,.32+k2*.22];wr=[-.14,.95,.3];}
-        else if(workKind==='place'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI*.5);wl=[.06,1.0,.32+k2*.2];wr=[-.14,.99,.32];}
+        else if(workKind==='fetch'){const k2=o._fk||0;wl=[.12,.98-k2*.46,.16-k2*.06];wr=[-.12,.98-k2*.46,.16-k2*.06];} // the cupboard door is at the back face of the counter: stay in the aisle
+        else if(workKind==='place'||workKind==='placeLow'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI*.5),pa=o._placeAt;
+          let tx=.06,ty=workKind==='placeLow'?.8:1.0,tz=.5;
+          if(pa){const v=toLocal(pa,new V3()),d=Math.hypot(v.x,v.z),m=Math.min(1,.62/Math.max(d,.01));tx=v.x*m;tz=v.z*m;ty=v.y+.115;o._reach=d;}
+          wl=[.06+(tx-.06)*k2,1.0+(ty-1.0)*k2,.32+(tz-.32)*k2];wr=[-.14,Math.min(.99,ty+.02),.32];}
         else if(workKind==='polish'){wr=[-.08,1.03,.25];wl=[.0+Math.cos(wt*1.5)*.022,1.21+Math.sin(wt*1.5)*.015,.27];}
         else if(workKind==='machine'){const ph=(t*.6)%1,rc=ph<.6?Math.sin(ph/.6*Math.PI):0;wr=[-.06,1.18+rc*.03,.3+rc*.05];wl=[.16,.985,.27];}
         else if(workKind==='milk'){const w=Math.sin(t*3.2)*.012;wl=[.05,1.03,.3];wr=[-.03+w,1.13,.3];}
