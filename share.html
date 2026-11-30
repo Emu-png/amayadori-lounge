@@ -45,9 +45,15 @@ video{width:100%;background:#000;border:1px solid var(--line);aspect-ratio:16/9}
         <button id="go" class="go" type="button">画面を共有してお店へ送る</button>
         <button id="stop" class="stop" type="button" hidden>共有をやめる</button>
       </div>
+      <div class="row" id="row2" hidden>
+        <button id="go2" class="go" type="button">2枚目の画面を追加</button>
+        <button id="stop2" class="stop" type="button" hidden>2枚目をやめる</button>
+      </div>
     </div>
     <div id="status" role="status"></div>
     <video id="preview" muted playsinline autoplay hidden></video>
+    <video id="preview2" muted playsinline autoplay hidden></video>
+    <p class="hint">2枚目には、別のモニター・別のウインドウ・ブラウザのタブを選べます。お店の中では1枚目の右側に並びます。</p>
     <p class="hint">映像はこのパソコンとVRゴーグルの間で直接やりとりします。つなぐときだけ、無料の中継サービス（PeerJS）を使って相手を見つけます。キーボードとマウスはいつも通りこのパソコンで操作してください。このページは開いたままにしておいてください。</p>
   </div>
 </main>
@@ -56,14 +62,16 @@ video{width:100%;background:#000;border:1px solid var(--line);aspect-ratio:16/9}
 (function(){
 const $=id=>document.getElementById(id);
 const KEY='amayadori.share.code';
-const inp=$('code'),go=$('go'),stopB=$('stop'),stat=$('status'),pv=$('preview');
-let peer=null,conn=null,call=null,stream=null;
+const inp=$('code'),go=$('go'),stopB=$('stop'),stat=$('status'),pv=$('preview'),go2=$('go2'),stop2=$('stop2'),row2=$('row2'),pv2=$('preview2');
+let peer=null,conn=null,call=null,stream=null,call2=null,stream2=null,target=null;
 try{const c=localStorage.getItem(KEY);if(c)inp.value=c.slice(0,3)+' '+c.slice(3);}catch(e){}
 const digits=()=>inp.value.replace(/\D/g,'');
 inp.addEventListener('input',()=>{const d=digits().slice(0,6);inp.value=d.length>3?d.slice(0,3)+' '+d.slice(3):d;});
 const say=t=>{stat.textContent=t;};
 const boost=pc=>{try{for(const s of pc.getSenders()){if(!s.track||s.track.kind!=='video')continue;const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8000000;p.degradationPreference='maintain-resolution';s.setParameters(p).catch(()=>{});}}catch(e){}};
-function cleanup(msg){
+function cleanup2(msg){try{if(conn&&conn.open)conn.send({bye:true,slot:1});}catch(e){}try{call2&&call2.close();}catch(e){}call2=null;
+  if(stream2){stream2.getTracks().forEach(t=>t.stop());stream2=null;}pv2.srcObject=null;pv2.hidden=true;stop2.hidden=true;go2.disabled=false;if(msg)say(msg);}
+function cleanup(msg){cleanup2();row2.hidden=true;
   try{if(conn&&conn.open)conn.send({bye:true});}catch(e){}
   setTimeout(()=>{try{call&&call.close();}catch(e){}try{peer&&peer.destroy();}catch(e){}peer=conn=call=null;},300);
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
@@ -83,12 +91,12 @@ go.addEventListener('click',async()=>{
   say('お店を探しています…');
   peer=new Peer(undefined,{debug:0});
   peer.on('open',()=>{
-    const target='amayadori-ws-'+code;
+    target='amayadori-ws-'+code;
     conn=peer.connect(target,{reliable:true});
     conn.on('open',()=>{say('お店とつながりました。画面を送っています…');
       call=peer.call(target,stream);
       const pc=call.peerConnection;if(pc){pc.addEventListener('connectionstatechange',()=>{const s=pc.connectionState;
-        if(s==='connected'){boost(pc);say('送信中：お店の中に画面が映っています。');}
+        if(s==='connected'){boost(pc);say('送信中：お店の中に画面が映っています。');row2.hidden=false;}
         else if(s==='failed')say('映像を届けられませんでした。同じWi-Fiにつないで、もう一度試してください。');
         else if(s==='disconnected')say('通信が途切れました。しばらく待つか、もう一度試してください。');});}
       call.on('close',()=>{if(stream)say('お店側で接続が切れました。もう一度「画面を共有してお店へ送る」を押してください。');});});
@@ -99,6 +107,14 @@ go.addEventListener('click',async()=>{
     else say('エラー：'+t);});
 });
 stopB.addEventListener('click',()=>cleanup('共有を終了しました。'));
+go2.addEventListener('click',async()=>{if(!peer||!target||!conn||!conn.open){say('先に1枚目の画面を共有してください。');return;}
+  go2.disabled=true;
+  try{stream2=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30},width:{ideal:1920},height:{ideal:1080},cursor:'always'},audio:false});}
+  catch(e){go2.disabled=false;say('2枚目の画面共有がキャンセルされました。');return;}
+  const tr=stream2.getVideoTracks()[0];try{tr.contentHint='text';}catch(e){}tr.addEventListener('ended',()=>cleanup2('2枚目の共有を終了しました。'));
+  pv2.srcObject=stream2;pv2.hidden=false;stop2.hidden=false;
+  call2=peer.call(target,stream2,{metadata:{slot:1}});const pc=call2.peerConnection;if(pc)pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='connected'){boost(pc);say('送信中：2枚の画面がお店の中に映っています。');}});});
+stop2.addEventListener('click',()=>cleanup2('2枚目の共有を終了しました。'));
 addEventListener('beforeunload',()=>{try{if(conn&&conn.open)conn.send({bye:true});}catch(e){}});
 })();
 </script>
