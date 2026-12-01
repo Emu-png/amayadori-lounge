@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01j</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01k</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1832,6 +1832,7 @@ const DRINKS=[
 ];
 let musicOn=true,breathOn=false;
 const WORK={on:false,hidePanel:false,t:0,nextServe:0,nextRest:0};
+const PT={on:false}; // desk window (passthrough) in the VR visit
 const MENU={hidden:true};
 const KISSCAM={k:0,back:0,fovSet:false};
 const POST={on:(()=>{try{return localStorage.getItem('amayadori.post')!=='off';}catch(e){return true;}})(),composer:null,grade:null};
@@ -1843,6 +1844,7 @@ const BTNS=[
   {label:()=>POST.on?'仕上げ処理を切る':'仕上げ処理を入れる',sub:()=>POST.on?'ON':'OFF',accent:'#3ef2ff',fn:()=>togglePost()},
   {label:()=>musicOn?'音楽を止める':'音楽を流す',sub:()=>musicOn?'ON':'OFF',accent:'#3ef2ff',fn:()=>toggleMusic()},
   {label:()=>WORK.on?'作業モードを終える':'作業モード',sub:()=>WORK.on?'画面 ON':'PCの画面',accent:'#39ff9e',fn:()=>toggleWork()},
+  {label:()=>PT.on?'手元を透かすのをやめる':'手元を透かす',sub:()=>PT.on?'ON':'OFF',accent:'#39ff9e',fn:()=>togglePT(),pt:true},
   {label:'手元の窓を合わせる',sub:'パススルー',accent:'#39ff9e',fn:()=>wsCalibStart(),ar:true},
   {label:()=>PLAYER.on?'自分の体を消す':'自分の体を出す',sub:()=>PLAYER.ok?(PLAYER.on?'ON':'OFF'):'未設定',accent:'#3ef2ff',fn:()=>togglePlayerBody()},
   {label:'席を移る',sub:()=>SPACES[space].seats[nextSeatIdx()].name,accent:'#ff7ab6',fn:()=>goSeat(nextSeatIdx())},
@@ -1851,9 +1853,9 @@ const BTNS=[
   {label:'テスト',sub:'VR',accent:'#ffb627',fn:()=>toggleDbgVR(),vr:true},
   {label:'メニューを隠す',sub:'M キー',accent:'#98a0bd',fn:()=>toggleMenu()}
 ];
-const uiButtons=BTNS.map((b,i)=>{const bt=makeButton(.44,.056,btnDraw(b.label,b.sub,b.accent),b.fn);bt.ar=!!b.ar;bt.vr=!!b.vr;panel.add(bt.mesh);return bt;});
+const uiButtons=BTNS.map((b,i)=>{const bt=makeButton(.44,.056,btnDraw(b.label,b.sub,b.accent),b.fn);bt.ar=!!b.ar;bt.vr=!!b.vr;bt.pt=!!b.pt;panel.add(bt.mesh);return bt;});
 // desktop: one column. VR: two columns, so the lower buttons don't sink into the counter
-function layoutMenu(){const xr=renderer.xr.isPresenting;const list=uiButtons.filter(bt=>(!bt.ar||!!window.__xrAR)&&(!bt.vr||xr));const rows=xr?Math.ceil(list.length/2):list.length;
+function layoutMenu(){const xr=renderer.xr.isPresenting;const list=uiButtons.filter(bt=>(!bt.ar||!!window.__xrAR||!!window.__xrPT)&&(!bt.vr||xr)&&(!bt.pt||!!window.__xrPT));const rows=xr?Math.ceil(list.length/2):list.length;
   for(const bt of uiButtons)bt.mesh.visible=list.includes(bt);
   list.forEach((bt,k)=>{if(xr)bt.mesh.position.set(k<rows?-.23:.23,.19-(k%rows)*.066,0);else bt.mesh.position.set(0,.19-k*.066,0);});
   panel.scale.setScalar(xr?.82:1);}
@@ -1878,7 +1880,11 @@ function syncMenuBtn(){const b=$('menuToggle');if(b)b.textContent=(WORK.on?WORK.
 let vrCapText='';
 const vrCap=makeButton(.62,.07,(g,W,H)=>{if(!vrCapText)return;glass(g,W,H,H*.3,false,'#ffffff');let line='',lines=[];g.font=`600 ${H*.27}px ${JPFONT}`;for(const ch of vrCapText){if(g.measureText(line+ch).width>W-H*.7){lines.push(line);line=ch;}else line+=ch;}lines.push(line);lines=lines.slice(0,2);
   lines.forEach((l,i)=>glassText(g,l,W/2,H*(lines.length===1?.5:.3+i*.4),H*.27,600,'#ffffff','center'));},null);
-vrCap.mesh.visible=false;vrCap.mesh.position.set(0,-.3,-.95);vrCap.mesh.rotation.x=.3;camera.add(vrCap.mesh);
+vrCap.mesh.visible=false;scene.add(vrCap.mesh);
+// VR caption: put in front of you when a line starts, then it stays there in the room (re-placed only if you have turned away)
+function placeVrCap(){if(!renderer.xr.isPresenting)return;camLocalFix();const hp=camera.getWorldPosition(new V3()),hf=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));hf.y=0;if(hf.lengthSq()<1e-4)return;hf.normalize();
+  const m=vrCap.mesh;if(m.visible){const to=m.position.clone().sub(hp);to.y=0;const d=to.length();if(d>.3&&d<1.6&&to.normalize().dot(hf)>.8)return;}
+  m.position.copy(hp).addScaledVector(hf,.95);m.position.y=hp.y-.3;m.lookAt(hp);}
 function redrawUI(){header.redraw();uiButtons.forEach(b=>b.redraw());try{layoutMenu();}catch(e){}}
 
 /* seat rings */
@@ -2300,7 +2306,7 @@ function updateRomance3(dt){
 }
 function caption(text,secs){text=text.replace(/\{name\}/g,callName());let expr=null;const mt=text.match(/\{(wink|shy|pout|worry|smile|surprise|yawn|kiss)\}/);if(mt){expr=mt[1];text=text.replace(mt[0],'');}captionText=text;
   {for(const id of CHAR_IDS){const nm=CHARS[id].staff[space];if(text.indexOf(nm)===0){const st=staffOf(id);if(st&&st.talk)st.talk(Math.min(6,(text.length-nm.length)*.09));if(st&&st.express&&expr)st.express(expr);break;}}}
-  header.redraw();vrCapText=text;vrCap.redraw();if(window.__wsCap)window.__wsCap(text);const el=$('caption');el.textContent=text;el.classList.add('show');capT=secs||6;}
+  header.redraw();vrCapText=text;vrCap.redraw();placeVrCap();if(window.__wsCap)window.__wsCap(text);const el=$('caption');el.textContent=text;el.classList.add('show');capT=secs||6;}
 function pickServer(){const y=staffOf('yui'),m=staffOf('miya');const busy=r=>!r||(r.inEvent&&r.inEvent())||(r.isSeated&&r.isSeated());
   if(!busy(y))return 'yui';if(m&&m.vrm&&!busy(m))return 'miya';return 'yui';}
 function order(d){
@@ -2344,6 +2350,12 @@ function goSeat(i){withFade(()=>{seatIdx=i;applySeat();});}
 // VR eye height: you sit on a normal chair at home, but the café's stools are tall. When you take a seat the floor is lifted so that
 // your eyes end up at the seat's own eye height (e.g. 1.42 m on a counter stool). Standing at the door uses your real height.
 const SEATCAL={pending:false,off:0};
+// In VR three.js leaves the headset's WORLD position in camera.position although the camera sits inside the rig, so every
+// camera.getWorldPosition() (her gaze, your body, the work screen, captions) came out far off. Put the local head pose back.
+const _cl=new V3(),_cr=new V3();
+function camLocalFix(){if(!renderer.xr.isPresenting)return;const cs=renderer.xr.getCamera(camera).cameras;if(!cs||!cs.length)return;
+  _cl.setFromMatrixPosition(cs[0].matrix);if(cs[1]){_cr.setFromMatrixPosition(cs[1].matrix);_cl.add(_cr).multiplyScalar(.5);}if(!(_cl.y>.05))return;
+  camera.position.copy(_cl);camera.quaternion.setFromRotationMatrix(cs[0].matrix);camera.scale.set(1,1,1);camera.updateMatrixWorld(true);}
 function seatCalTick(){if(!SEATCAL.pending||!renderer.xr.isPresenting)return;const xc=renderer.xr.getCamera(camera);const hy=xc.matrix.elements[13]; // head height above the rig (from the headset pose)
   if(!(hy>.5))return;const s=SPACES[space].seats[seatIdx];SEATCAL.off=s.entry?0:clamp((s.eye||1.32)-hy,-.3,.7);rig.position.y=s.pos.y+SEATCAL.off;SEATCAL.pending=false;}
 function goSpace(sp,i){withFade(()=>{const changed=sp!==space;if(changed)for(const r of robots)if(r.resetHome)r.resetHome();space=sp;const door=i==null;seatIdx=door?entryIdx(sp):i;if(drinkObj&&changed){scene.remove(drinkObj);drinkObj=null;}applySeat();if(door)beginArrival(sp);else if(changed)setTimeout(()=>caption(loveGreet(sp)),500);});}
@@ -2410,12 +2422,16 @@ async function setupVR(){
 $('vrbtn').addEventListener('click',async()=>{
   audio.init();
   try{
-    const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-    renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
+    // On a headset with passthrough (Quest) the VR visit runs in an 'immersive-ar' session that is fully covered by the café,
+    // so the desk window (see your real keyboard and mouse) can be switched on at any time. Otherwise a plain VR session.
+    let s=null,pt=false;const opt={optionalFeatures:['local-floor','bounded-floor','hand-tracking']};
+    if(!$('arbtn').hidden){try{s=await navigator.xr.requestSession('immersive-ar',opt);pt=true;}catch(e){s=null;}}
+    if(!s)s=await navigator.xr.requestSession('immersive-vr',opt);
+    renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);window.__xrPT=pt;PT.on=false;
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
     enter('cafe');
-    xrMode='vr';wsHole.visible=false;wsLayout();
-    s.addEventListener('end',()=>{camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
+    xrMode='vr';wsHole.visible=false;layoutMenu();wsLayout();
+    s.addEventListener('end',()=>{window.__xrPT=false;PT.on=false;wsHole.visible=false;WORK.calib=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='VRを開始できませんでした（'+e.message+'）';}
 });
 $('arbtn').addEventListener('click',async()=>{
@@ -2470,6 +2486,7 @@ wsCap.mesh.visible=false;wsGroup.add(wsCap.mesh);
 window.__wsCap=t=>{wsCapText=t;wsCap.redraw();};
 function wsSmallDraw(label,accent){return (g,W,H,hov)=>{glass(g,W,H,H/2,hov,accent);glassText(g,typeof label==='function'?label():label,W/2,H/2,H*.4,600,'#ffffff','center');};}
 const wsAdj=(k,v,lo,hi)=>{WS_SAVE[k]=clamp(Math.round(((WS_SAVE[k]??WS_DEF()[k])+v)*100)/100,lo,hi);wsSaveNow();wsLayout();};
+function togglePT(){if(!window.__xrPT&&xrMode!=='ar')return;PT.on=!PT.on;if(PT.on&&!WORK.on)toggleWork();wsHole.visible=WORK.on&&(PT.on||xrMode==='ar');if(PT.on){wsLayout();caption('（手元の窓：位置がずれていたら、メニューの「手元の窓を合わせる」で合わせてください）',5);}redrawUI();}
 const WS_BTNS=[
   ['正面へ','#ffc27a',()=>wsRecenter()]
 ];
@@ -2493,7 +2510,7 @@ function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr
   const fw=new V3(-Math.sin(WS_ANCHOR.yaw),0,-Math.cos(WS_ANCHOR.yaw));wsGroup.position.copy(WS_ANCHOR.p).addScaledVector(fw,D.d);wsGroup.position.y=WS_ANCHOR.p.y+D.y;
   wsGroup.rotation.set(Math.atan2(D.y,D.d),WS_ANCHOR.yaw,0);} // squarely facing the eye: no keystone
   wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);
-  const vis=wsBtns.filter(b=>!b.ar||xrMode==='ar');const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
+  const vis=wsBtns.filter(b=>!b.ar||xrMode==='ar'||!!window.__xrPT);const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
   wsCap.mesh.position.set(0,h/2+.06,0);if(window.__wsh)ws2Layout();
   wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw,1,D.hd);wsHoleMat.uniforms.uSize.value.set(D.hw,D.hd);}
 function wsAnchorNow(){WS_FREE=null;if(window.__wsh)WS2_FREE=null;rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -2547,7 +2564,7 @@ function workServe(){setFocus(pickServer());caption(staffName()+'「'+pick(WORK_
 function toggleWork(){WORK.on=!WORK.on;wsGroup.visible=WORK.on;if(window.__wsh)ws2Layout();if(WORK.on)wsAnchorNow();WORK.t=0;WORK.nextServe=rand(1500,2100);WORK.nextRest=3000;WORK.hidePanel=WORK.on;
   if(WORK.on){wsStart();wsRefresh();const pc=presentChars();setFocus(pc.length?pick(pc):'yui');caption(staffName()+'「'+pick(WORK_LINES.start)+'」',6);}
   else{WORK.calib=false;const pc=presentChars();setFocus(pc.length?pick(pc):'yui');caption(staffName()+'「'+pick(WORK_LINES.end)+'」',5);}
-  wsHole.visible=WORK.on&&xrMode==='ar';wsBtns.forEach(b=>b.redraw());redrawUI();syncMenuBtn();}
+  wsHole.visible=WORK.on&&(xrMode==='ar'||PT.on);wsBtns.forEach(b=>b.redraw());redrawUI();syncMenuBtn();}
 function updateWork(dt){wsCap.mesh.visible=WORK.on&&renderer.xr.isPresenting&&capT>0;if(!WORK.on||!active)return;WORK.t+=dt;
   WORK.nextServe-=dt;if(WORK.nextServe<=0&&!choiceQ){WORK.nextServe=rand(1500,2100);workServe();}
   if(WORK.t>=WORK.nextRest&&!choiceQ){WORK.nextRest+=3000;const pc=presentChars();setFocus(pc.length?pick(pc):'yui');caption(staffName()+'「'+pick(WORK_LINES.rest)+'」',8);}}
@@ -2630,7 +2647,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
-  const xr=renderer.xr.isPresenting;sbTick();sbVrLite(xr);seatCalTick();
+  const xr=renderer.xr.isPresenting;camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
@@ -2682,7 +2699,7 @@ function tick(){
     camera.fov=2*Math.atan(Math.tan(29*Math.PI/180)*.22/(.22+back))*180/Math.PI;camera.updateProjectionMatrix();KISSCAM.fovSet=true;}
   else if(KISSCAM.fovSet){camera.fov=58;camera.updateProjectionMatrix();KISSCAM.fovSet=false;}
   updateGrade(dt,xr);
-  if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}else renderer.render(scene,camera);
+  if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}else{renderer.render(scene,camera);camLocalFix();}
 }
 /* ---------- thin dark outlines on everything except her (inverted hull) ---------- */
 const outlineMat=new THREE.ShaderMaterial({side:THREE.BackSide,fog:true,
@@ -3158,8 +3175,8 @@ function loadHands(){if(!THREE.GLTFLoader)return;for(const side of ['left','righ
 function handInst(side){const M=HMODEL[side];if(!M)return null;const o=THREE.SkeletonUtils.clone(M.tpl);return {o,side,bind:M.bind,bones:HJ.map(n=>o.getObjectByName(n))};}
 // controller grip pose: fingers curl around the handle; the index finger follows the trigger, the other three the grip button
 const _hq1=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hqx=new THREE.Quaternion(),_hv1=new V3(),_hx=new V3(1,0,0);
-function handGripPose(I,trig,sq){const bd=I.bind;if(!bd[0])return;const set=(i,p,q)=>{const b=I.bones[i];if(b){b.position.copy(p);b.quaternion.copy(q);}};set(0,bd[0].p,bd[0].q);
-  HCH.forEach((ch,f)=>{const A=f===0?[.15,.35+.1*sq,.3+.1*sq]:f===1?[0,.5+.75*trig,.55+.55*trig,.35+.35*trig]:[0,1.0+.35*sq,1.1+.3*sq,.55+.25*sq];
+function handGripPose(I,trig,sq,thumbOn,idxOn){if(thumbOn==null)thumbOn=1;if(idxOn==null)idxOn=1;const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);const bd=I.bind;if(!bd[0])return;const set=(i,p,q)=>{const b=I.bones[i];if(b){b.position.copy(p);b.quaternion.copy(q);}};set(0,bd[0].p,bd[0].q);
+  HCH.forEach((ch,f)=>{const A=f===0?mix([.05,.05,.05],[.15,.35+.1*sq,.3+.1*sq],+thumbOn):f===1?mix([0,.12,.1,.06],[0,.5+.75*trig,.55+.55*trig,.35+.35*trig],+idxOn):[0,1.0+.35*sq,1.1+.3*sq,.55+.25*sq];
     const R=_hq1.identity();let P=bd[ch[0]].p.clone();
     for(let k=0;k<ch.length;k++){const i=ch[k];if(!bd[i])return;const q=_hq2.copy(R).multiply(bd[i].q);if(k<A.length&&A[k])q.multiply(_hqx.setFromAxisAngle(_hx,-A[k]));set(i,P,q);
       if(k<ch.length-1){const n=ch[k+1];R.copy(q).multiply(_hqx.copy(bd[i].q).invert());P=P.clone().add(_hv1.copy(bd[n].p).sub(bd[i].p).applyQuaternion(R));}}});}
@@ -3177,7 +3194,10 @@ function updateGreyHands(xr){
     if(on&&(!g.userData.hm||g.userData.hm.side!==side)&&HMODEL[side]){if(g.userData.hm)g.remove(g.userData.hm.holder);const I=handInst(side);handGripPose(I,0,0);I.o.updateMatrixWorld(true);
       const holder=new THREE.Group();holder.matrixAutoUpdate=false;holder.matrix.copy(handGripFrame(I));holder.add(I.o);g.add(holder);I.holder=holder;g.userData.hm=I;}
     const I=g.userData.hm;if(!I)continue;I.holder.visible=on;if(!on)continue;const gp=src.gamepad;
-    const tr=gp&&gp.buttons[0]?gp.buttons[0].value:0,sq=gp&&gp.buttons[1]?gp.buttons[1].value:0;I.tr=(I.tr||0)+(tr-(I.tr||0))*.4;I.sq=(I.sq||0)+(sq-(I.sq||0))*.4;handGripPose(I,I.tr,I.sq);}
+    // touch sensors: lift the index finger off the trigger / the thumb off the buttons, like the system hands do
+    const bt=k=>gp&&gp.buttons[k],tr=bt(0)?bt(0).value:0,sq=bt(1)?bt(1).value:0,idx=!!(bt(0)&&(bt(0).touched||bt(0).value>.02)),th=[3,4,5,6].some(k=>bt(k)&&(bt(k).touched||bt(k).pressed));
+    const ease=(a,b)=>(a==null?b:a+(b-a)*.35);I.tr=ease(I.tr,tr);I.sq=ease(I.sq,sq);I.ix=ease(I.ix,idx?1:0);I.th=ease(I.th,th?1:0);
+    handGripPose(I,I.tr,I.sq,I.th,I.ix);}
   if(HMODEL.left&&HMODEL.right)for(const c of controllers)if(c.userData.body)c.userData.body.visible=false;}
 let handSipCount=0,handSipLine=0;
 function updateHands(dt,xr){
@@ -3302,7 +3322,7 @@ function aiListenStart(){if(!AI.on||AI_STATE.listening||AI_STATE.busy||!active)r
   try{rec.start();}catch(e){AI_STATE.listening=false;}}
 function aiListenStop(){if(AI_STATE.rec){try{AI_STATE.rec.stop();}catch(e){}}}
 // HUD: a small status line (DOM on desktop, the VR caption strip in VR)
-function aiHud(t){const el=$('aihud');if(el){el.textContent=t;el.hidden=!t;}if(renderer.xr.isPresenting&&t){vrCapText=t;vrCap.redraw();capT=Math.max(capT,1.2);}}
+function aiHud(t){const el=$('aihud');if(el){el.textContent=t;el.hidden=!t;}if(renderer.xr.isPresenting&&t){vrCapText=t;vrCap.redraw();placeVrCap();capT=Math.max(capT,1.2);}}
 // desktop: hold Space, or hold the on-screen button
 addEventListener('keydown',e=>{if(e.code==='Space'&&AI.on&&active&&!e.repeat&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))){e.preventDefault();aiListenStart();}});
 addEventListener('keyup',e=>{if(e.code==='Space'&&AI.on){aiListenStop();}});
@@ -3587,7 +3607,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         else if(a.t==='pose'){standPose=a.p;poseT=rand(8,16);done=true;}
         else if(a.t==='flag'){inBack=a.v;done=true;}
         else if(a.t==='mount'||a.t==='dismount'){const k=clamp(a.e/1.7,0,1),e=k*k*(3-2*k),w=a.t==='mount'?e:1-e;
-          if(a.rigFrom&&space===sp&&seatIdx===P.playerSeat){const rk=clamp(a.t==='mount'?a.e/1.1:(a.e-.6)/1.1,0,1),re=rk*rk*(3-2*rk);rig.position.lerpVectors(a.rigFrom,a.rigTo,re);}
+          if(a.rigFrom&&space===sp&&seatIdx===P.playerSeat){const rk=clamp(a.t==='mount'?a.e/1.1:(a.e-.6)/1.1,0,1),re=rk*rk*(3-2*rk);rig.position.lerpVectors(a.rigFrom,a.rigTo,re);if(renderer.xr.isPresenting)rig.position.y+=SEATCAL.off;}
           g.position.x=a.from.x+(a.to.x-a.from.x)*e;g.position.z=a.from.z+(a.to.z-a.from.z)*e;bodyYaw=lerpA(bodyYaw,a.yaw,Math.min(1,dt*5));sitK=w;lapK=w;lookViewerT=Math.max(lookViewerT,1);if(k>=1)done=true;}
         else if(a.t==='lapStay'){staying=true;lookViewerT=Math.max(lookViewerT,.5);a.f=a.f||{};
           if(a.e>1.2&&!a.f.a){a.f.a=1;rcap(CHARS[o.char].staff[sp]+'「{shy}……えへへ。こうしてると、あったかいね」',5);}
