@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01e</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01j</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1847,12 +1847,32 @@ const BTNS=[
   {label:()=>PLAYER.on?'自分の体を消す':'自分の体を出す',sub:()=>PLAYER.ok?(PLAYER.on?'ON':'OFF'):'未設定',accent:'#3ef2ff',fn:()=>togglePlayerBody()},
   {label:'席を移る',sub:()=>SPACES[space].seats[nextSeatIdx()].name,accent:'#ff7ab6',fn:()=>goSeat(nextSeatIdx())},
   {label:()=>SPACES[SPACES[space].other].name+'へ',sub:'移動',accent:'#ff7ab6',fn:()=>{const o=SPACES[space].other;goSpace(o);}},
+  {label:'目線の高さを合わせる',sub:'VR',accent:'#3ef2ff',fn:()=>{SEATCAL.pending=true;},vr:true},
+  {label:'テスト',sub:'VR',accent:'#ffb627',fn:()=>toggleDbgVR(),vr:true},
   {label:'メニューを隠す',sub:'M キー',accent:'#98a0bd',fn:()=>toggleMenu()}
 ];
-const uiButtons=BTNS.map((b,i)=>{const bt=makeButton(.44,.056,btnDraw(b.label,b.sub,b.accent),b.fn);bt.ar=!!b.ar;panel.add(bt.mesh);return bt;});
-function layoutMenu(){let k=0;for(const bt of uiButtons){const show=!bt.ar||!!window.__xrAR;bt.mesh.visible=show;if(show){bt.mesh.position.set(0,.19-k*.066,0);k++;}}}layoutMenu();
+const uiButtons=BTNS.map((b,i)=>{const bt=makeButton(.44,.056,btnDraw(b.label,b.sub,b.accent),b.fn);bt.ar=!!b.ar;bt.vr=!!b.vr;panel.add(bt.mesh);return bt;});
+// desktop: one column. VR: two columns, so the lower buttons don't sink into the counter
+function layoutMenu(){const xr=renderer.xr.isPresenting;const list=uiButtons.filter(bt=>(!bt.ar||!!window.__xrAR)&&(!bt.vr||xr));const rows=xr?Math.ceil(list.length/2):list.length;
+  for(const bt of uiButtons)bt.mesh.visible=list.includes(bt);
+  list.forEach((bt,k)=>{if(xr)bt.mesh.position.set(k<rows?-.23:.23,.19-(k%rows)*.066,0);else bt.mesh.position.set(0,.19-k*.066,0);});
+  panel.scale.setScalar(xr?.82:1);}
+layoutMenu();
 const menuMini=makeButton(.15,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffc27a');glassText(g,'≡ メニュー',W/2,H/2,H*.38,600,'#ffffff','center');},()=>toggleMenu());
 menuMini.mesh.visible=false;scene.add(menuMini.mesh);
+// VR test board: the same buttons as the desktop test panel (it presses them), floating on the left
+const dbgVR=new THREE.Group();dbgVR.visible=false;scene.add(dbgVR);const dbgVRBtns=[];
+{const doms=[...document.querySelectorAll('#debug button[data-dbg]')],cols=3,rows=Math.ceil(doms.length/cols);
+ const ver=(document.querySelector('#debug div')||{}).textContent||'';
+ const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver,H*.4,H*.32,H*.3,600,'#ffffff');const st=($('dbgStat')||{}).textContent||'';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
+ top.mesh.position.set(0,.13,0);dbgVR.add(top.mesh);dbgVRBtns.push(top);
+ doms.forEach((d,i)=>{const b=makeButton(.215,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffb627');let t=d.textContent.trim();g.font=`600 ${H*.34}px ${JPFONT}`;while(g.measureText(t).width>W-H*.6&&t.length>2)t=t.slice(0,-1);glassText(g,t,W/2,H/2,H*.34,600,'#ffffff','center');},
+   ()=>{d.click();setTimeout(()=>dbgVRBtns.forEach(x=>x.redraw()),120);});
+   b.mesh.position.set(((i%cols)-1)*.225,.07-Math.floor(i/cols)*.056,0);dbgVR.add(b.mesh);dbgVRBtns.push(b);});
+ const cl=makeButton(.215,.05,btnDraw('閉じる',null,'#98a0bd'),()=>toggleDbgVR());cl.mesh.position.set(.225,.07-rows*.056,0);dbgVR.add(cl.mesh);}
+function toggleDbgVR(){dbgVR.visible=!dbgVR.visible;if(!dbgVR.visible)return;const s=SPACES[space].seats[seatIdx],e=s.eye||1.32;
+  try{$('debug').dispatchEvent(new Event('dbgstat'));}catch(e){}
+  dbgVR.position.copy(s.pos).add(fwdOf(s.yaw).multiplyScalar(.6)).add(rightOf(s.yaw).multiplyScalar(-.42));dbgVR.position.y=s.pos.y+e-.12;dbgVR.lookAt(s.pos.x,s.pos.y+e,s.pos.z);dbgVR.scale.setScalar(.85);dbgVRBtns.forEach(b=>b.redraw());}
 function toggleMenu(){if(WORK.on){WORK.hidePanel=!WORK.hidePanel;if(typeof wsBtns!=='undefined')wsBtns.forEach(b=>b.redraw());}else MENU.hidden=!MENU.hidden;setHover(null);syncMenuBtn();}
 function syncMenuBtn(){const b=$('menuToggle');if(b)b.textContent=(WORK.on?WORK.hidePanel:MENU.hidden)?'メニューを表示':'メニューを隠す';}
 let vrCapText='';
@@ -2150,6 +2170,10 @@ const choiceBtns=[0,1,2].map(i=>{const b=makeButton(.5,.06,btnDraw(()=>choiceLab
 let choiceOwner='yui';
 function showChoice(Q){if(choiceQ)return false;choiceQ=Q;choiceOwner=FOCUS;choiceT=0;Q.o.forEach((o,i)=>choiceLabels[i]=o[0]);
   const s2=SPACES[space].seats[seatIdx],f=fwdOf(s2.yaw),flat=!renderer.xr.isPresenting;
+  if(Q.hud&&!flat){ // VR: placed once straight in front of you, then it stays put in the room (doesn't follow your head)
+    const xc=renderer.xr.getCamera(camera),hp=new V3().setFromMatrixPosition(xc.matrixWorld),hf=new V3(0,0,-1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(xc.matrixWorld));hf.y=0;
+    if(hf.lengthSq()<1e-4)hf.copy(fwdOf(s2.yaw));hf.normalize();scene.add(choicePanel);choicePanel.position.copy(hp).addScaledVector(hf,.7);choicePanel.position.y=hp.y-.08;
+    choicePanel.lookAt(hp.x,hp.y-.08,hp.z);choicePanel.visible=true;choiceBtns.forEach((b,i)=>{b.mesh.position.y=.03-i*.07;b.mesh.visible=i<Q.o.length;b.redraw();});caption(staffName()+'「'+Q.q+'」',25);return true;}
   if(Q.hud){camera.add(choicePanel);choicePanel.position.set(0,flat?-.13:-.04,flat?-.8:-.7);choicePanel.rotation.set(0,0,0);choicePanel.visible=true;choiceBtns.forEach((b,i)=>{b.mesh.position.y=.03-i*.07;b.mesh.visible=i<Q.o.length;b.redraw();});caption(staffName()+'「'+Q.q+'」',25);return true;}
   if(choicePanel.parent!==scene)scene.add(choicePanel);choiceBtns.forEach((b,i)=>b.mesh.position.y=-i*.07);
   choicePanel.position.copy(s2.pos).add(f.clone().multiplyScalar(flat?.9:.65)).add(rightOf(s2.yaw).multiplyScalar(flat?-.42:-.3));choicePanel.position.y=s2.pos.y+(flat?(s2.eye||1.42)-.15:1.12);
@@ -2296,8 +2320,9 @@ function toggleBreath(){breathOn=!breathOn;breathT=0;breathOrb.visible=breathOn;
 function placeBreath(){const s=SPACES[space].seats[seatIdx];breathOrb.position.copy(s.pos).add(fwdOf(s.yaw).multiplyScalar(1.4)).add(rightOf(s.yaw).multiplyScalar(-.35));breathOrb.position.y=s.pos.y+1.35;}
 function placePanel(){const s=SPACES[space].seats[seatIdx];
   const flat=!renderer.xr.isPresenting;
-  panel.position.copy(s.pos).add(fwdOf(s.yaw).multiplyScalar(flat?.95:.62)).add(rightOf(s.yaw).multiplyScalar(flat?.58:.5));panel.position.y=s.pos.y+(flat?1.05:1.12);
-  panel.lookAt(s.pos.x,s.pos.y+1.25,s.pos.z);panel.updateMatrixWorld(true);menuMini.mesh.position.copy(panel.localToWorld(new V3(-.145,.19,0)));menuMini.mesh.quaternion.copy(panel.quaternion);}
+  const eyeT=s.eye||1.32;
+  panel.position.copy(s.pos).add(fwdOf(s.yaw).multiplyScalar(flat?.95:.6)).add(rightOf(s.yaw).multiplyScalar(flat?.58:.42));panel.position.y=s.pos.y+(flat?1.05:eyeT-.2);
+  panel.lookAt(s.pos.x,s.pos.y+(flat?1.25:eyeT),s.pos.z);panel.updateMatrixWorld(true);menuMini.mesh.position.copy(panel.localToWorld(new V3(-.145,.19,0)));menuMini.mesh.quaternion.copy(panel.quaternion);}
 
 let fade=null;
 const blackout=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),new THREE.MeshBasicMaterial({color:0,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,fog:false}));
@@ -2305,7 +2330,7 @@ blackout.renderOrder=50;camera.add(blackout);
 function withFade(cb){fade={t:0,phase:'out',cb};}
 function applySeat(){
   const sp=SPACES[space],s=sp.seats[seatIdx];
-  rig.position.copy(s.pos);rig.rotation.set(0,s.yaw,0);yaw=0;pitch=0;if(!renderer.xr.isPresenting)camera.position.y=s.eye||1.32;
+  rig.position.copy(s.pos);rig.rotation.set(0,s.yaw,0);yaw=0;pitch=0;if(!renderer.xr.isPresenting)camera.position.y=s.eye||1.32;else{rig.position.y+=SEATCAL.off;SEATCAL.pending=true;}
   if(window.__mirror)window.__mirror.visible=space==='cafe';
   scene.environment=ENV[space]||ENV.cafe;
   if(space==='cafe'){hemi.color.setHex(0xffd9b8);hemi.groundColor.setHex(0x2a1a12);hemi.intensity=.07;}else{hemi.color.setHex(0x6a4cff);hemi.groundColor.setHex(0x1a0820);hemi.intensity=.2;}
@@ -2316,6 +2341,11 @@ function applySeat(){
   placePanel();placeDrink();placeBreath();rebuildRings();try{if(WORK.on)wsAnchorNow();wsLayout();}catch(e){}redrawUI();audio.setSpace(space);panel.visible=!s.entry;
 }
 function goSeat(i){withFade(()=>{seatIdx=i;applySeat();});}
+// VR eye height: you sit on a normal chair at home, but the café's stools are tall. When you take a seat the floor is lifted so that
+// your eyes end up at the seat's own eye height (e.g. 1.42 m on a counter stool). Standing at the door uses your real height.
+const SEATCAL={pending:false,off:0};
+function seatCalTick(){if(!SEATCAL.pending||!renderer.xr.isPresenting)return;const xc=renderer.xr.getCamera(camera);const hy=xc.matrix.elements[13]; // head height above the rig (from the headset pose)
+  if(!(hy>.5))return;const s=SPACES[space].seats[seatIdx];SEATCAL.off=s.entry?0:clamp((s.eye||1.32)-hy,-.3,.7);rig.position.y=s.pos.y+SEATCAL.off;SEATCAL.pending=false;}
 function goSpace(sp,i){withFade(()=>{const changed=sp!==space;if(changed)for(const r of robots)if(r.resetHome)r.resetHome();space=sp;const door=i==null;seatIdx=door?entryIdx(sp):i;if(drinkObj&&changed){scene.remove(drinkObj);drinkObj=null;}applySeat();if(door)beginArrival(sp);else if(changed)setTimeout(()=>caption(loveGreet(sp)),500);});}
 
 /* ---------- pointer (desktop / touch) ---------- */
@@ -2550,6 +2580,7 @@ $('menuToggle').addEventListener('click',()=>toggleMenu());
  const stat=()=>{setFocus(dbgT);const st=loveStage(),next=LOVE_STEPS[st];$('dbgStat').textContent=`${CHARS[dbgT].name}　段階 ${st}：${STAGE_NAMES[st-1]}　${'♥'.repeat(st)}${'♡'.repeat(5-st)}\n親密度 ${LOVE.pts}${next!=null?' / 次まで '+(next-LOVE.pts):'（最大）'}`;$('dbgStat').style.whiteSpace='pre-line';};
  const toSpawn=()=>{if(seatIdx!==SPACES[space].spawn)goSeat(SPACES[space].spawn);};
  $('dbgToggle').addEventListener('click',()=>{$('debug').hidden=!$('debug').hidden;stat();});
+ $('debug').addEventListener('dbgstat',()=>stat());
  $('debug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.dbg;
    if(k==='target'){dbgT=dbgT==='yui'?'miya':'yui';{const r=staffNow();$('dbgBlush').textContent=r&&r._blushTest?'赤みを消す':'赤みを表示する';}b.textContent='対象：'+CHARS[dbgT].name+'（押すと切り替え）';setFocus(dbgT);setTimeout(stat,50);return;}
    setFocus(dbgT);const st=loveStage();
@@ -2599,7 +2630,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
-  const xr=renderer.xr.isPresenting;sbTick();sbVrLite(xr);
+  const xr=renderer.xr.isPresenting;sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
@@ -2641,7 +2672,7 @@ function tick(){
   }else{rig.rotation.y+=dt*.03;}
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
   vrCap.mesh.visible=xr&&active&&capT>0&&!WORK.on;
-  updatePlayer(dt);updateHands(dt,xr);updateDrinkSlide(dt);
+  updatePlayer(dt);updateHands(dt,xr);updateGreyHands(xr);updateDrinkSlide(dt);
   if(veilT>0){veilT-=dt;const e=3.4-veilT,v=e<.7?e/.7:veilT<.9?Math.max(0,veilT/.9):1;if(!fade){blackout.material.color.setHex(0x2a0a18);blackout.material.opacity=v*.88;}}
   else if(!fade){blackout.material.color.setHex(0);if(blackout.material.opacity>0&&blackout.material.opacity<.9)blackout.material.opacity=0;}
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;
@@ -3108,6 +3139,46 @@ function wsFaceEye(S){const G=(S||SCR[0]).g,c=camera.getWorldPosition(new V3()),
 function wsFreeze(S){S=S||SCR[0];const f={pos:S.g.position.clone(),rot:S.g.rotation.clone()};if(S.idx===0)WS_FREE=f;else WS2_FREE=f;}
 function wsWidth(S){const D=Object.assign(WS_DEF(),WS_SAVE);return S.idx===0?D.w:(WS_SAVE.w2||D.w);}
 function wsSetWidth(S,w){w=Math.round(clamp(w,.4,2.6)*100)/100;if(S.idx===0)WS_SAVE.w=w;else WS_SAVE.w2=w;wsLayout();}
+/* ---------- grey "system" hands (Quest style): hand tracking drives every joint; with controllers a grey hand holds the grip ---------- */
+const HAND_URL='https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0/dist/profiles/generic-hand/';
+const HJ=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip','index-finger-metacarpal','index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip',
+  'middle-finger-metacarpal','middle-finger-phalanx-proximal','middle-finger-phalanx-intermediate','middle-finger-phalanx-distal','middle-finger-tip','ring-finger-metacarpal','ring-finger-phalanx-proximal','ring-finger-phalanx-intermediate','ring-finger-phalanx-distal','ring-finger-tip',
+  'pinky-finger-metacarpal','pinky-finger-phalanx-proximal','pinky-finger-phalanx-intermediate','pinky-finger-phalanx-distal','pinky-finger-tip'];
+const HCH=[[1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24]];
+const HMAT=new THREE.MeshBasicMaterial({color:0xb9bdc4,transparent:true,opacity:.55,fog:false,toneMapped:false}); // flat, see-through grey (no shading)
+HMAT.depthWrite=false;HMAT.userData.graded=true;HMAT.customProgramCacheKey=()=>'qhand2';
+// depth-only twin drawn first, so only the front surface of the hand shows through (no darker overlapping fingers)
+const HMAT_DEPTH=new THREE.MeshBasicMaterial({colorWrite:false});HMAT_DEPTH.userData.graded=true;
+const HMODEL={left:null,right:null};
+function loadHands(){if(!THREE.GLTFLoader)return;for(const side of ['left','right'])new THREE.GLTFLoader().load(HAND_URL+side+'.glb',gl=>{
+    const arm=gl.scene.children[0];const ms=[];arm.traverse(o=>{if(o.isMesh)ms.push(o);});
+    for(const o of ms){o.material=HMAT;o.frustumCulled=false;o.userData.noBatch=true;o.userData.noOutline=true;o.renderOrder=3;
+      if(o.isSkinnedMesh){const d=new THREE.SkinnedMesh(o.geometry,HMAT_DEPTH);d.bind(o.skeleton,o.bindMatrix);d.frustumCulled=false;d.userData.noBatch=d.userData.noOutline=true;d.renderOrder=2;o.parent.add(d);}}
+    const bones=HJ.map(n=>arm.getObjectByName(n));HMODEL[side]={tpl:arm,bind:bones.map(b=>b?{p:b.position.clone(),q:b.quaternion.clone()}:null)};},undefined,e=>console.warn('hand model not loaded:',e));}
+function handInst(side){const M=HMODEL[side];if(!M)return null;const o=THREE.SkeletonUtils.clone(M.tpl);return {o,side,bind:M.bind,bones:HJ.map(n=>o.getObjectByName(n))};}
+// controller grip pose: fingers curl around the handle; the index finger follows the trigger, the other three the grip button
+const _hq1=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hqx=new THREE.Quaternion(),_hv1=new V3(),_hx=new V3(1,0,0);
+function handGripPose(I,trig,sq){const bd=I.bind;if(!bd[0])return;const set=(i,p,q)=>{const b=I.bones[i];if(b){b.position.copy(p);b.quaternion.copy(q);}};set(0,bd[0].p,bd[0].q);
+  HCH.forEach((ch,f)=>{const A=f===0?[.15,.35+.1*sq,.3+.1*sq]:f===1?[0,.5+.75*trig,.55+.55*trig,.35+.35*trig]:[0,1.0+.35*sq,1.1+.3*sq,.55+.25*sq];
+    const R=_hq1.identity();let P=bd[ch[0]].p.clone();
+    for(let k=0;k<ch.length;k++){const i=ch[k];if(!bd[i])return;const q=_hq2.copy(R).multiply(bd[i].q);if(k<A.length&&A[k])q.multiply(_hqx.setFromAxisAngle(_hx,-A[k]));set(i,P,q);
+      if(k<ch.length-1){const n=ch[k+1];R.copy(q).multiply(_hqx.copy(bd[i].q).invert());P=P.clone().add(_hv1.copy(bd[n].p).sub(bd[i].p).applyQuaternion(R));}}});}
+// where the grip space sits in that pose: -Z along the handle (pinky -> index), X across the palm, origin inside the fist
+function handGripFrame(I){const p=i=>I.bones[i].position,dorsal=new V3(0,1,0).applyQuaternion(I.bones[0].quaternion);
+  const Z=p(21).clone().sub(p(6)).normalize(),X=(I.side==='right'?dorsal:dorsal.clone().negate());X.addScaledVector(Z,-X.dot(Z)).normalize();const Y=new V3().crossVectors(Z,X);
+  const O=p(11).clone().add(p(13)).multiplyScalar(.5);return new THREE.Matrix4().makeBasis(X,Y,Z).setPosition(O).invert();}
+function updateGreyHands(xr){
+  // hand tracking
+  for(const H of HANDS){const live=xr&&H.live&&H.side&&H.h.joints&&H.h.joints['wrist']&&H.h.joints['wrist'].visible;
+    if(live&&!H.mesh&&HMODEL[H.side]){H.mesh=handInst(H.side);H.h.add(H.mesh.o);}
+    if(H.mesh){H.mesh.o.visible=!!live;if(live){H.jm.visible=H.bm.visible=false;H.mesh.bones.forEach((b,k)=>{const j=H.h.joints[HJ[k]];if(b&&j&&j.visible){b.position.copy(j.position);b.quaternion.copy(j.quaternion);}});}}}
+  // controllers
+  for(const g of grips){const src=g.userData.src,side=g.userData.hand,on=xr&&!!src&&!src.hand&&!!side&&g.visible!==false;
+    if(on&&(!g.userData.hm||g.userData.hm.side!==side)&&HMODEL[side]){if(g.userData.hm)g.remove(g.userData.hm.holder);const I=handInst(side);handGripPose(I,0,0);I.o.updateMatrixWorld(true);
+      const holder=new THREE.Group();holder.matrixAutoUpdate=false;holder.matrix.copy(handGripFrame(I));holder.add(I.o);g.add(holder);I.holder=holder;g.userData.hm=I;}
+    const I=g.userData.hm;if(!I)continue;I.holder.visible=on;if(!on)continue;const gp=src.gamepad;
+    const tr=gp&&gp.buttons[0]?gp.buttons[0].value:0,sq=gp&&gp.buttons[1]?gp.buttons[1].value:0;I.tr=(I.tr||0)+(tr-(I.tr||0))*.4;I.sq=(I.sq||0)+(sq-(I.sq||0))*.4;handGripPose(I,I.tr,I.sq);}
+  if(HMODEL.left&&HMODEL.right)for(const c of controllers)if(c.userData.body)c.userData.body.visible=false;}
 let handSipCount=0,handSipLine=0;
 function updateHands(dt,xr){
   let any=false;
@@ -3452,7 +3523,12 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       plan([...P.visit.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:side},{t:'mount',from:side.clone(),to:lapPos,yaw:S.yaw,rigFrom:S.pos.clone(),rigTo:base2.clone()},{t:'lapStay',d:24},
         {t:'dismount',from:lapPos.clone(),to:side.clone(),yaw:S.yaw,rigFrom:base2.clone(),rigTo:S.pos.clone()},...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._visiting=false;}}]);},
     greetDoor(){if(sitK>0)return;plan([...P.door.map(v=>({t:'walk',to:v.clone()})),{t:'faceViewer'},{t:'viewer',d:8},{t:'wait',d:90}]);},
-    returnHome(){const back=P.door.slice(0,-1).reverse();plan([...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw}]);nextWander=rand(8,14);},
+    // walk back the way she came, from wherever she is on the door route right now (if you take a seat before she reached the door,
+    // she used to head for a far waypoint in a straight line, cutting through the middle of the counter)
+    returnHome(){const pts=[P.home,...P.door],p=g.position;let bi=0,bd=1e9;
+      for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],abx=b.x-a.x,abz=b.z-a.z,l2=abx*abx+abz*abz||1,u=clamp(((p.x-a.x)*abx+(p.z-a.z)*abz)/l2,0,1),dx=a.x+abx*u-p.x,dz=a.z+abz*u-p.z,d=dx*dx+dz*dz;if(d<bd){bd=d;bi=i;}}
+      const back=[];for(let i=bi;i>=1;i--)back.push(pts[i]);
+      plan([...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw}]);nextWander=rand(8,14);},
     roam(){ // Miya: walk to a free spot along the counter, linger, sometimes tidy up there
       const ax=P.axis.x?'x':'z',yu=robots.find(r=>r&&r!==o&&r.vrm&&r.space===sp),yc=yu?yu.g.position[ax]:1e9;let c=null;
       for(let k=0;k<10;k++){const v=rand(P.lane[0],P.lane[1]);if(Math.abs(v-yc)>.45&&Math.abs(v-g.position[ax])>.5){c=v;break;}}
@@ -3484,6 +3560,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         {t:'stand'},...back.map(v=>({t:'walk',to:v.clone()})),{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._visiting=false;}}]);},
     update(t,dt,viewer){
       if(o._push)g.position.addScaledVector(o._pushDir,-o._push); // undo last frame's safety offset
+      if(o._bpush){g.position.sub(o._bpush);o._bpush.set(0,0,0);} // and last frame's counter push-out
       // ---- scheduler
       if(!act&&!queue.length){
         if(atHome()||(o.char==='miya'&&!walking)){nextWander-=dt;nextVisit-=dt;nextBack-=dt;
@@ -3641,6 +3718,13 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         if(poleKind==='front')return out.multiplyScalar(.8).addScaledVector(fwd,-.6).addScaledVector(up,-.35);
         return out.multiplyScalar(.45).addScaledVector(fwd,-1).addScaledVector(up,-.3);};
       curPL.lerp(pv(1),kk);curPR.lerp(poleR&&leanK>.3?poleR:pv(-1),kk);
+      // body vs counters: head, chest, waist and knees keep a margin from every counter / cabinet; the whole body slides out sideways (navigation never sees it)
+      if(COLLIDE.length&&lapK<.01&&o._kiss==null&&sitK<.5){if(!o._bpush)o._bpush=new V3();g.updateMatrixWorld(true);const bp=new V3();
+        for(let pass=0;pass<3;pass++){let best=null,bd=.002;
+          for(const [bn,m] of [[head,.1],[neck,.08],[chest,.14],[spine,.13],[hips,.13],[lLL,.07],[rLL,.07],[lUL,.08],[rUL,.08]]){if(!bn)continue;bn.getWorldPosition(bp);
+            for(const Bx of COLLIDE){if(bp.y<Bx.min.y-.02||bp.y>Bx.max.y+.03||bp.x<Bx.min.x-m||bp.x>Bx.max.x+m||bp.z<Bx.min.z-m||bp.z>Bx.max.z+m)continue;
+              const c=[[bp.x-(Bx.min.x-m),-1,0],[(Bx.max.x+m)-bp.x,1,0],[bp.z-(Bx.min.z-m),0,-1],[(Bx.max.z+m)-bp.z,0,1]].sort((a,b)=>a[0]-b[0])[0];if(c[0]>bd){bd=c[0];best=c;}}}
+          if(!best)break;const d=Math.min(best[0],.5);g.position.x+=best[1]*d;g.position.z+=best[2]*d;o._bpush.x+=best[1]*d;o._bpush.z+=best[2]*d;g.updateMatrixWorld(true);}}
       g.updateMatrixWorld(true);
       for(const [UA,LA,REST,cur,pole] of [[lUA,lLA,REST_L,curL,curPL],[rUA,rLA,REST_R,curR,curPR]]){
         const tW=pushOutOfCounters(cur.clone().applyMatrix4(g.matrixWorld),.075,.035); // wrist + fingers stay above / in front of the counter
@@ -3691,8 +3775,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       {const close=lapK>.01||o._kiss!=null||kissK>.01;let tgt=0; // never let her face come closer than ~17 cm to the eyes
         if(close&&head){head.updateWorldMatrix(true,false);const hp=head.getWorldPosition(new V3()),d=hp.distanceTo(viewer);tgt=clamp((o._push||0)+(d<.17?(.17-d)*.8:-dt*.05),0,.3);}
         const dir=new V3(g.position.x-viewer.x,0,g.position.z-viewer.z);if(dir.lengthSq()<1e-6)dir.set(0,0,1);dir.normalize();o._pushDir=dir;o._push=tgt;if(tgt)g.position.addScaledVector(dir,tgt);}
-      o._f=(o._f||0)+1;o._acc=(o._acc||0)+dt;const far=g.position.distanceTo(viewer)>3.2&&sitK<.5;
-      if(!far||o._f%2===0){vrm.update(o._acc);o._acc=0;}
+      vrm.update(dt); // every frame: hair, skirt and expressions stay smooth at any distance
     }};
   return o;
 }
@@ -3714,7 +3797,7 @@ function loadStaff(){
   }).catch(e=>console.warn('staff model not loaded:',e));
 }
 loadStaff();
-setTimeout(loadPlayer,1500);setTimeout(loadPeds,3000);
+setTimeout(loadPlayer,1500);setTimeout(loadHands,2500);setTimeout(loadPeds,3000);
 drawBillboard(0);setupVR();
 /* ---------- static batching: furniture and walls that never move are merged into a few large draws (needed for Quest) ---------- */
 // The original meshes stay in the scene (moved to a hidden layer) so raycasts, bounding boxes and game code keep working.
@@ -3737,7 +3820,7 @@ function sbSig(m){const k=[m.type];for(const p in m){if(sbSkip(m,p))continue;con
 const SB_IMG=new WeakMap();let sbImgN=0;
 function sbTexKey(t){const im=t.image;let id=t.uuid;if(im&&typeof im==='object'){id=SB_IMG.get(im);if(!id){id='i'+(++sbImgN);SB_IMG.set(im,id);}}
   return [id,t.repeat.x,t.repeat.y,t.offset.x,t.offset.y,t.rotation,t.center.x,t.center.y,t.wrapS,t.wrapT,t.flipY,t.encoding,t.magFilter,t.minFilter,t.anisotropy,t.isVideoTexture?t.uuid:''].join(',');}
-const sbMatOK=m=>m&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.vertexColors;
+const sbMatOK=m=>m&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.vertexColors&&m.depthTest!==false;
 function sbCanon(m){const s=sbSig(m);if(s==null)return null;let c=SB.canon.get(s);if(c)return c;
   c=m.clone();c.vertexColors=true;if(c.color)c.color.set(0xffffff);c.opacity=1;const rm=!!m.isMeshStandardMaterial,em=!!m.emissive;c.userData={sbCanon:true,rm,em,graded:m.userData.graded,grime:m.userData.grime};
   const prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
@@ -3750,7 +3833,7 @@ function sbCanon(m){const s=sbSig(m);if(s==null)return null;let c=SB.canon.get(s
 function sbMatState(o){const ms=Array.isArray(o.material)?o.material:[o.material];let s='';for(const m of ms)s+=(m.color?m.color.getHex():0)+'|'+(m.emissive?m.emissive.getHex():0)+'|'+m.emissiveIntensity+'|'+m.opacity+'|'+m.visible+'|'+(m.map?m.map.id:0)+';';
   if(o.isInstancedMesh)s+=o.count+'|'+o.instanceMatrix.version+'|'+(o.instanceColor?o.instanceColor.version:0);return s;}
 function sbWorldVisible(o){for(;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}return false;}
-function sbCandidate(o){if(!o.isMesh||o.isSkinnedMesh||o.userData.isOutline||o.userData.noBatch||o.userData.sbBatch)return false;
+function sbCandidate(o){if(!o.isMesh||o.isSkinnedMesh||o.userData.isOutline||o.userData.noBatch||o.userData.sbBatch||o.userData.btn||hoverables.includes(o))return false;
   const g=o.geometry;if(!g||!g.isBufferGeometry||!g.attributes.position||g.morphAttributes.position||g.drawRange.count!==Infinity||g.drawRange.start)return false;
   if(Array.isArray(o.material)){if(!g.groups.length||!o.material.every(sbMatOK))return false;}else if(!sbMatOK(o.material))return false;
   if(o.layers.mask!==1||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||o.onAfterRender!==THREE.Object3D.prototype.onAfterRender)return false;
@@ -3827,9 +3910,9 @@ function sbGeom(b){const live=b.parts.filter(p=>p.it.live);if(!live.length)retur
       if(U){const ur=p.uvR;let x=g.attributes.uv.getX(i),y=g.attributes.uv.getY(i);if(ur){x=ur[0]+Math.min(1,Math.max(0,x))*ur[2];y=ur[1]+Math.min(1,Math.max(0,y))*ur[3];}else if(p.uvT){x=x*p.uvT[0]+p.uvT[2];y=y*p.uvT[1]+p.uvT[3];}U[j*2]=x;U[j*2+1]=y;}
       if(U2){U2[j*2]=g.attributes.uv2.getX(i);U2[j*2+1]=g.attributes.uv2.getY(i);}
       if(C){C[j*4]=col.r;C[j*4+1]=col.g;C[j*4+2]=col.b;C[j*4+3]=al;}if(RM){RM[j*2]=ro;RM[j*2+1]=me;}if(E){E[j*3]=er;E[j*3+1]=eg;E[j*3+2]=eb;}}
-    const [s,e]=rng(p),ix=g.index?g.index.array:null;
+    const [s,e]=rng(p),ix=g.index?g.index.array:null;p.ia=io;
     for(let i=s;i+2<e;i+=3){const a=ix?ix[i]:i,b2=ix?ix[i+1]:i+1,c=ix?ix[i+2]:i+2;I[io++]=a+vo;I[io++]=(flip?c:b2)+vo;I[io++]=(flip?b2:c)+vo;}
-    vo+=n;}
+    p.ib=io;vo+=n;}
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(P,3));if(N)bg.setAttribute(b.outline?'onormal':'normal',new THREE.BufferAttribute(N,3));
   if(U)bg.setAttribute('uv',new THREE.BufferAttribute(U,2));if(U2)bg.setAttribute('uv2',new THREE.BufferAttribute(U2,2));if(C)bg.setAttribute('color',new THREE.BufferAttribute(C,4));if(RM)bg.setAttribute('sbRM',new THREE.BufferAttribute(RM,2));if(E)bg.setAttribute('sbE',new THREE.BufferAttribute(E,3));
   bg.setIndex(new THREE.BufferAttribute(io<I.length?I.slice(0,io):I,1));bg.computeBoundingSphere();bg.computeBoundingBox();return {bg,ctr};}
@@ -3840,17 +3923,22 @@ function sbRebuild(){for(const b of SB.dirty){b.parts=b.parts.filter(p=>p.it.liv
     scene.add(m);m.updateMatrixWorld(true);b.mesh=m;}
   SB.dirty.clear();if(SB.level)sbShowLevel();}
 function sbShowLevel(){if(SB.vrLite)sbLights();for(const b of SB.batches.values())if(b.mesh)b.mesh.visible=b.level===SB.level&&(!b.outline||OUTLINE.on&&!SB.vrLite);}
-function sbRelease(it){it.live=false;it.o.layers.set(0);if(it.ol)it.ol.layers.set(0);for(const k of it.keys){const b=SB.batches.get(k);if(b)SB.dirty.add(b);}}
+// releasing an object only blanks its triangles inside the batch (cheap), instead of rebuilding the whole batch (which stalled a frame)
+function sbRelease(it){it.live=false;it.o.layers.set(0);if(it.ol)it.ol.layers.set(0);
+  for(const k of it.keys){const b=SB.batches.get(k);if(!b||!b.mesh)continue;const ia=b.mesh.geometry.index,A=ia.array;
+    for(const p of b.parts)if(p.it===it&&p.ib>p.ia)A.fill(A[p.ia],p.ia,p.ib); // degenerate triangles: nothing is drawn
+    ia.needsUpdate=true;}}
 function sbTick(){const now=performance.now();
   if(SB.state==='wait'){if(!SB.t0)SB.t0=now;if(now-SB.t0>2000)sbStart();return;}
   if(SB.state==='snap'){if(now-SB.t0>4500&&SB.frames>2){SB.state='run';SB.t=now;sbBuildAll();}SB.frames++;return;}
   {const lv=space==='bar'?'bar':'cafe';if(SB.level!==lv){SB.level=lv;sbShowLevel();}} // the café and the bar never see each other: skip the other floor's batches
-  if(now-SB.t<500)return;SB.t=now;
-  for(const it of SB.items){if(!it.live)continue;const o=it.o;
+  // check a slice of the batched objects every frame (all of them about twice a second) instead of all at once
+  const N=SB.items.length;if(!N)return;const per=Math.max(1,Math.ceil(N/30));SB.ci=(SB.ci||0)%N;
+  for(let c=0;c<per;c++){const it=SB.items[(SB.ci+c)%N];if(!it.live)continue;const o=it.o;
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
-  if(SB.dirty.size){sbRebuild();SB.items=SB.items.filter(it=>it.live);}}
+  SB.ci=(SB.ci+per)%N;}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
-function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
 const SB_LK=6;
