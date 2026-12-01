@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01k</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-01l</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1125,12 +1125,13 @@ const robots=[];
   const tileM=(rx,ry)=>{const t=tex(subway,rx,ry);return new THREE.MeshStandardMaterial({map:t,roughness:.25,envMapIntensity:.6,bumpMap:t,bumpScale:.002});};
   const frontM=tileM(8/.6,.9/.3);
   const endM=tileM(.6/.6,.9/.3);
-  const body=sideBlock(.6,.9,8,1,frontM,endM);body.position.set(15.6,.45,6);scene.add(body);
+  const body=sideBlock(.36,.9,8,1,frontM,tileM(.36/.6,.9/.3));body.position.set(15.72,.45,6);scene.add(body); // set back: knee space under the top for you and the girls
   const btop=slab(.66,8.3,.055,.025,walnutTopM);btop.position.set(15.57,.9,6);scene.add(btop);
-  box(.02,.1,8,15.288,.05,6,ironM);
+  box(.02,.1,8,15.528,.05,6,ironM);
   box(.02,.02,8,15.27,.87,6,new THREE.MeshBasicMaterial({color:0xffc27a}));
   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,7.8,20),brassM);rail.rotation.x=Math.PI/2;rail.position.set(15.15,.19,6);scene.add(rail);
-  for(let z=2.4;z<=9.6;z+=1.8){const s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.15,10),brassM);s.rotation.z=Math.PI/2;s.position.set(15.22,.19,z);scene.add(s);}
+  for(let z=2.4;z<=9.6;z+=1.8){const s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.39,10),brassM);s.rotation.z=Math.PI/2;s.position.set(15.345,.19,z);scene.add(s);}
+  for(let z=2.2;z<=9.8;z+=1.9){const k=box(.24,.05,.05,15.42,.85,z,walnutTopM);} // small brackets under the overhang
   blob(15.6,0,6,1.4,9,.5);
   for(const z of [3.9,4.6,5.3,6,6.7,7.4,8.1])deferredBuild.push(()=>indStool(14.92,0,z));
   // back bar cabinet under the bottle shelves
@@ -1184,12 +1185,13 @@ const robots=[];
    const shelfB=slab(.3,2.4,.03,.005,woodM,.004);shelfB.position.set(5.2,Y+1.6,CZ+9.3);shelfB.rotation.y=Math.PI/2;scene.add(shelfB);
    for(let i=0;i<10;i++){const T2=BOTTLE_TYPES[i%5];const b=new THREE.Mesh(lathe(T2.p,16),new THREE.MeshStandardMaterial({color:T2.tint,transparent:true,opacity:.7,roughness:.1}));b.position.set(4.1+i*.24,Y+1.63,CZ+9.3);scene.add(b);}});}
   // (counter: 0.955 m high, 0.62 m deep top; front face at z=CZ+2.9)
-  const bar=sideBlock(6,.9,.6,5,woodMat(walnutPanel,6*TM,.9*TM,{rough:.45,bump:.01}),woodMat(walnutPanel,.6*TM,.9*TM,{rough:.45}));bar.position.set(0,Y+.45,CZ+4.4);scene.add(bar);
+  const bar=sideBlock(6,.9,.36,5,woodMat(walnutPanel,6*TM,.9*TM,{rough:.45,bump:.01}),woodMat(walnutPanel,.36*TM,.9*TM,{rough:.45}));bar.position.set(0,Y+.45,CZ+4.52);scene.add(bar); // set back: knee space
   {const bb=sideBlock(5.4,.88,.55,5,woodMat(walnutPanel,5.4*TM,.88*TM,{rough:.5,bump:.01}),woodMat(walnutPanel,.55*TM,.88*TM,{rough:.5}));bb.position.set(0,Y+.44,CZ+6.33);scene.add(bb);const bt=slab(.6,5.5,.04,.01,walnutTopM,.006);bt.rotation.y=Math.PI/2;bt.position.set(0,Y+.88,CZ+6.32);scene.add(bt);}
   const top=slab(.66,6.3,.055,.025,walnutTopM);top.rotation.y=Math.PI/2;top.position.set(0,Y+.9,CZ+4.37);scene.add(top);
   const bs=new THREE.Mesh(new THREE.BoxGeometry(6,.02,.02),new THREE.MeshBasicMaterial({color:0xff7ab6}));bs.position.set(0,Y+.87,CZ+4.09);scene.add(bs);
   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,5.8,20),brassM);rail.rotation.z=Math.PI/2;rail.position.set(0,Y+.19,CZ+3.95);scene.add(rail);
-  for(let x=-2.4;x<=2.4;x+=1.6){const s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.15,10),brassM);s.rotation.x=Math.PI/2;s.position.set(x,Y+.19,CZ+4.02);scene.add(s);}
+  for(let x=-2.4;x<=2.4;x+=1.6){const s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.39,10),brassM);s.rotation.x=Math.PI/2;s.position.set(x,Y+.19,CZ+4.145);scene.add(s);}
+  for(let x=-2.8;x<=2.8;x+=1.4){const k=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.24),walnutTopM);k.position.set(x,Y+.85,CZ+4.22);scene.add(k);}
   blob(0,Y,CZ+4.4,7,1.4,.5);
   for(const x of [-1.4,-.7,0,.7,1.4])stool(x,Y,CZ+3.75,.886);
   finishBottles();
@@ -1881,10 +1883,26 @@ let vrCapText='';
 const vrCap=makeButton(.62,.07,(g,W,H)=>{if(!vrCapText)return;glass(g,W,H,H*.3,false,'#ffffff');let line='',lines=[];g.font=`600 ${H*.27}px ${JPFONT}`;for(const ch of vrCapText){if(g.measureText(line+ch).width>W-H*.7){lines.push(line);line=ch;}else line+=ch;}lines.push(line);lines=lines.slice(0,2);
   lines.forEach((l,i)=>glassText(g,l,W/2,H*(lines.length===1?.5:.3+i*.4),H*.27,600,'#ffffff','center'));},null);
 vrCap.mesh.visible=false;scene.add(vrCap.mesh);
-// VR caption: put in front of you when a line starts, then it stays there in the room (re-placed only if you have turned away)
-function placeVrCap(){if(!renderer.xr.isPresenting)return;camLocalFix();const hp=camera.getWorldPosition(new V3()),hf=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));hf.y=0;if(hf.lengthSq()<1e-4)return;hf.normalize();
-  const m=vrCap.mesh;if(m.visible){const to=m.position.clone().sub(hp);to.y=0;const d=to.length();if(d>.3&&d<1.6&&to.normalize().dot(hf)>.8)return;}
-  m.position.copy(hp).addScaledVector(hf,.95);m.position.y=hp.y-.3;m.lookAt(hp);}
+// VR caption: placed in the room (not glued to your view). Out of a few spots around your gaze it takes the first one whose box
+// does not cover either girl's face or body as seen from your eyes; it is checked again twice a second and moved only if she walks behind it.
+const CAP_SPOTS=[[0,-.31],[0,-.5],[-.42,-.28],[.42,-.28],[-.5,-.05],[.5,-.05],[0,.2],[0,-.68]];
+const CAP_D=.95,CAP_HW=.31,CAP_HH=.035;
+function capBodyPts(){const pts=[];for(const r of robots){if(!r||!r.vrm||r.space!==space||!r.g.visible)continue;
+    if(!r._capB){r._capB=[];r.g.traverse(o=>{if(/^J_Bip_(C_(Head|Neck|Chest|Spine|Hips)|[LR]_(LowerLeg|Foot|LowerArm|Hand))$/.test(o.name))r._capB.push(o);});}
+    for(const b of r._capB)pts.push([b.getWorldPosition(new V3()),/Head/.test(b.name)?.17:.11]);} // [point, keep-clear radius in metres]
+  return pts;}
+function capCovers(eye,c,pts){ // does a caption centred at c (facing the eye) hide any of the points behind it?
+  const F=c.clone().sub(eye),d=F.length();F.normalize();const R=new V3().crossVectors(F,new V3(0,1,0)).normalize(),U=new V3().crossVectors(R,F);let n=0;
+  for(const [p,rad] of pts){const v=p.clone().sub(eye),z=v.dot(F);if(z<d*.6)continue; // in front of the caption or beside you: not covered
+    const x=v.dot(R)/z*d,y=v.dot(U)/z*d,rr=rad/z*d;if(Math.abs(x)<CAP_HW+rr&&Math.abs(y)<CAP_HH+rr)n++;}
+  return n;}
+function placeVrCap(force){if(!renderer.xr.isPresenting)return;camLocalFix();const hp=camera.getWorldPosition(new V3()),hf=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));hf.y=0;if(hf.lengthSq()<1e-4)return;hf.normalize();
+  const m=vrCap.mesh,pts=capBodyPts();
+  if(m.visible&&!force){const to=m.position.clone().sub(hp);to.y=0;const d=to.length();if(d>.3&&d<1.6&&to.normalize().dot(hf)>.7&&!capCovers(hp,m.position,pts))return;}
+  const right=new V3(-hf.z,0,hf.x);let best=null,bn=1e9;
+  for(const [ay,ap] of CAP_SPOTS){const dir=hf.clone().multiplyScalar(Math.cos(ay)).addScaledVector(right,Math.sin(ay));const c=hp.clone().addScaledVector(dir,CAP_D*Math.cos(ap));c.y=hp.y+CAP_D*Math.sin(ap);
+    const n=capCovers(hp,c,pts);if(n<bn){bn=n;best=c;}if(!n)break;}
+  m.position.copy(best);m.lookAt(hp);}
 function redrawUI(){header.redraw();uiButtons.forEach(b=>b.redraw());try{layoutMenu();}catch(e){}}
 
 /* seat rings */
@@ -2390,15 +2408,16 @@ const controllers=[0,1].map(i=>{
   const dot=glowSprite(0xffc27a,.04);dot.visible=false;scene.add(dot);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.035,.03,.11),new THREE.MeshStandardMaterial({color:0x2a2834,metalness:.5,roughness:.4}));body.position.z=.03;c.add(body);
   c.userData={line,dot,hover:null,body};c.addEventListener('connected',e=>{c.userData.isHand=!!(e.data&&e.data.hand);});
-  c.addEventListener('selectend',()=>wsRayEnd(c));
+  c.addEventListener('selectend',()=>{c.userData.sel=false;wsRayEnd(c);});c.addEventListener('selectstart',()=>{c.userData.sel=true;});
   c.addEventListener('selectstart',()=>{if(WORK.calib&&!c.userData.hover){wsCalibAt(c);return;}if(wsRayStart(c))return;const b=c.userData.hover;if(b&&b.onSelect){audio.chime();b.onSelect();}});
   return c;
 });
 function updateVRPointers(){
+  ptPanel.visible=WORK.on&&wsHole.visible&&!WORK.calib;
   const vis=hoverables.filter(m=>m.visible&&m.parent&&m.parent.visible!==false);const used=new Set();
   for(const c of controllers){
     tmpM.identity().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
-    const hits=ray.intersectObjects(vis,false);const b=hits.length?hits[0].object.userData.btn:null;
+    const hits=ray.intersectObjects(vis,false);const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
     c.userData.line.scale.z=hits.length?hits[0].distance:1.5;c.userData.dot.visible=!!hits.length;if(hits.length)c.userData.dot.position.copy(hits[0].point);
     if(c.userData.hover!==b){if(c.userData.hover&&!used.has(c.userData.hover)){c.userData.hover.hover=false;c.userData.hover.redraw();}c.userData.hover=b;if(b){b.hover=true;b.redraw();}}
     if(b)used.add(b);
@@ -2478,6 +2497,17 @@ const wsScreenMat=new THREE.MeshBasicMaterial({map:wsPhTex,toneMapped:false,fog:
 const wsScreen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wsScreenMat);wsScreen.renderOrder=21;wsGroup.add(wsScreen);
 const wsBezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));wsBezel.renderOrder=20;wsBezel.position.z=-.002;wsGroup.add(wsBezel);
 const wsBar=new THREE.Group();wsGroup.add(wsBar);
+// sliders (VR): point and pull the trigger on the bar, or hold the trigger and slide
+function makeSlider(label,get,set,lo,hi,fmt){const X0=.44;const btn=makeButton(.42,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#39ff9e');glassText(g,label,H*.45,H*.5,H*.34,600,'#ffffff');
+    const x0=W*X0,x1=W-H*1.35,y=H/2,v=clamp((get()-lo)/(hi-lo),0,1);g.lineCap='round';g.lineWidth=H*.12;g.strokeStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();
+    g.strokeStyle='#39ff9e';g.beginPath();g.moveTo(x0,y);g.lineTo(x0+(x1-x0)*v,y);g.stroke();g.fillStyle='#ffffff';g.beginPath();g.arc(x0+(x1-x0)*v,y,H*.22,0,7);g.fill();
+    glassText(g,fmt(get()),W-H*.25,H*.5,H*.3,600,'rgba(235,238,250,.85)','right');},null);
+  btn.slider=true;btn.onSelect=()=>{const u=btn.hitU;if(u==null)return;const W=btn.c.width,H=btn.c.height,x0=X0,x1=(W-H*1.35)/W;set(lo+(hi-lo)*clamp((u-x0)/(x1-x0),0,1));btn.redraw();};
+  hoverables.push(btn.mesh);return btn;}
+const ptPanel=new THREE.Group();ptPanel.visible=false;wsGroup.add(ptPanel);
+const ptSliders=[makeSlider('窓の大きさ',()=>WS_SAVE.holeK||1,v=>{WS_SAVE.holeK=Math.round(v*100)/100;wsSaveNow();wsLayout();},.5,1.8,v=>Math.round(v*100)+'%'),
+                 makeSlider('透け具合',()=>WS_SAVE.holeA==null?1:WS_SAVE.holeA,v=>{WS_SAVE.holeA=Math.round(v*100)/100;wsSaveNow();wsLayout();},.15,1,v=>Math.round(v*100)+'%')];
+ptSliders.forEach((b,i)=>{b.mesh.position.set(0,-i*.058,0);ptPanel.add(b.mesh);});
 let wsCapText='';
 const wsCap=makeButton(.8,.075,(g,W,H)=>{g.clearRect(0,0,W,H);if(!wsCapText)return;glass(g,W,H,H*.3,false,'#ffffff');
   g.fillStyle='#eef3ff';g.font=`${H*.3}px ${JPFONT}`;g.textBaseline='middle';g.textAlign='left';let line='',lines=[];for(const ch of wsCapText){if(g.measureText(line+ch).width>W-40){lines.push(line);line=ch;}else line+=ch;}lines.push(line);lines=lines.slice(0,2);
@@ -2493,9 +2523,9 @@ const WS_BTNS=[
 const wsBtns=WS_BTNS.map(([l,a,f,ar])=>{const b=makeButton(.105,.042,wsSmallDraw(l,a),f);b.ar=!!ar;wsBar.add(b.mesh);return b;});
 // passthrough window: a box that punches the virtual world open (alpha 0) so the real keyboard/hands show through (immersive-ar only)
 // passthrough window over the real desk (keyboard + mouse): erases the virtual image with a soft, feathered edge
-const wsHoleMat=new THREE.ShaderMaterial({uniforms:{uSize:{value:new THREE.Vector2(.8,.46)},uFeather:{value:.09}},
+const wsHoleMat=new THREE.ShaderMaterial({uniforms:{uSize:{value:new THREE.Vector2(.8,.46)},uFeather:{value:.09},uStrength:{value:1}},
   vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec2 vU;uniform vec2 uSize;uniform float uFeather;void main(){vec2 e=clamp(min(vU,1.-vU)*uSize/uFeather,0.,1.);e=e*e*(3.-2.*e);gl_FragColor=vec4(0.,0.,0.,e.x*e.y);}',
+  fragmentShader:'varying vec2 vU;uniform vec2 uSize;uniform float uFeather;uniform float uStrength;void main(){vec2 e=clamp(min(vU,1.-vU)*uSize/uFeather,0.,1.);e=e*e*(3.-2.*e);gl_FragColor=vec4(0.,0.,0.,e.x*e.y*uStrength);}',
   transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,
   blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
 wsHoleMat.userData.graded=true;
@@ -2512,7 +2542,8 @@ function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr
   wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);
   const vis=wsBtns.filter(b=>!b.ar||xrMode==='ar'||!!window.__xrPT);const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
   wsCap.mesh.position.set(0,h/2+.06,0);if(window.__wsh)ws2Layout();
-  wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw,1,D.hd);wsHoleMat.uniforms.uSize.value.set(D.hw,D.hd);}
+  const hk=WS_SAVE.holeK||1;wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw*hk,1,D.hd*hk);wsHoleMat.uniforms.uSize.value.set(D.hw*hk,D.hd*hk);
+  wsHoleMat.uniforms.uStrength.value=WS_SAVE.holeA==null?1:WS_SAVE.holeA;ptPanel.position.set(0,-h/2-.2,.005);}
 function wsAnchorNow(){WS_FREE=null;if(window.__wsh)WS2_FREE=null;rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   WS_ANCHOR.p.copy(cp);WS_ANCHOR.yaw=Math.atan2(-f.x,-f.z);WS_ANCHOR.set=true;}
 function wsRecenter(){wsAnchorNow();wsLayout();}
@@ -2688,7 +2719,7 @@ function tick(){
     uiClock+=dt;if(uiClock>20){uiClock=0;header.redraw();}
   }else{rig.rotation.y+=dt*.03;}
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
-  vrCap.mesh.visible=xr&&active&&capT>0&&!WORK.on;
+  vrCap.mesh.visible=xr&&active&&capT>0&&!WORK.on;if(vrCap.mesh.visible){vrCap._t=(vrCap._t||0)+dt;if(vrCap._t>.5){vrCap._t=0;placeVrCap();}}
   updatePlayer(dt);updateHands(dt,xr);updateGreyHands(xr);updateDrinkSlide(dt);
   if(veilT>0){veilT-=dt;const e=3.4-veilT,v=e<.7?e/.7:veilT<.9?Math.max(0,veilT/.9):1;if(!fade){blackout.material.color.setHex(0x2a0a18);blackout.material.opacity=v*.88;}}
   else if(!fade){blackout.material.color.setHex(0);if(blackout.material.opacity>0&&blackout.material.opacity<.9)blackout.material.opacity=0;}
@@ -3223,7 +3254,7 @@ function updateHands(dt,xr){
 const WSH_BAR_TEX=canvasTex(256,40,(g)=>{g.clearRect(0,0,256,40);rrPath(g,4,8,248,24,12);g.fillStyle='#ffffff';g.fill();});
 const WSH_CORNER_TEX=canvasTex(64,64,(g)=>{g.clearRect(0,0,64,64);g.strokeStyle='#ffffff';g.lineWidth=7;g.lineCap='round';g.beginPath();g.arc(8,8,44,0,Math.PI/2);g.stroke();});
 function wsMakeHandles(G){const handle=new THREE.Mesh(new THREE.PlaneGeometry(.15,.024),new THREE.MeshBasicMaterial({map:WSH_BAR_TEX,transparent:true,opacity:.6,depthTest:false,depthWrite:false,fog:false}));handle.renderOrder=23;G.add(handle);
-  const corners=[-1,1].map(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.07,.07),new THREE.MeshBasicMaterial({map:WSH_CORNER_TEX,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}));m.renderOrder=23;m.scale.x=-sd;m.userData.sd=sd;G.add(m);return m;});return {handle,corners};}
+  const corners=[-1,1].map(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.07,.07),new THREE.MeshBasicMaterial({map:WSH_CORNER_TEX,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}));m.renderOrder=23;m.scale.x=sd;m.userData.sd=sd;G.add(m);return m;});return {handle,corners};}
 const _h1=wsMakeHandles(wsGroup),wsHandle=_h1.handle,wsCorners=_h1.corners;
 // the second screen (a second display, window or tab shared from the PC)
 const ws2Video=document.createElement('video');ws2Video.muted=true;ws2Video.playsInline=true;ws2Video.autoplay=true;ws2Video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(ws2Video);
