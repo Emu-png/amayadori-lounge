@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-02d</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-02j</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1706,11 +1706,11 @@ function clutterBuild(){
   // Edison bulbs over the tables and hanging plants
   for(const [x,z,d] of [[10.9,2.2,.9],[12.3,2.6,1.1],[11.0,4.0,.75],[12.6,7.4,.95],[11.0,8.2,1.15],[12.2,9.6,.8],[9.3,6.0,.7],[13.3,5.0,1.0]])edisonBulb(x,z,d,3.42);
   // reading corner: leather armchair, side table, lamp; rugs
-  armchair(12.95,10.85,Math.PI+.35,0xa8622e);
-  {const st=new THREE.Mesh(lathe([[0,0],[.18,0],[.04,.04],[.03,.5],[.2,.52],[.2,.55],[0,.55]],24),CL.woodM);st.position.set(13.55,0,11.1);scene.add(st);
-   const lp=new THREE.Group();lp.position.set(13.55,.55,11.1);scene.add(lp);lp.add(new THREE.Mesh(lathe([[0,0],[.06,0],[.05,.03],[.015,.06],[.012,.3],[0,.3]],16),brassM));
+  armchair(12.55,10.75,Math.PI+.35,0xa8622e); // moved left: the side table + lamp (and the snake plant in the corner) no longer cut into it
+  {const st=new THREE.Mesh(lathe([[0,0],[.18,0],[.04,.04],[.03,.5],[.2,.52],[.2,.55],[0,.55]],24),CL.woodM);st.position.set(13.5,0,11.1);scene.add(st);
+   const lp=new THREE.Group();lp.position.set(13.5,.55,11.1);scene.add(lp);lp.add(new THREE.Mesh(lathe([[0,0],[.06,0],[.05,.03],[.015,.06],[.012,.3],[0,.3]],16),brassM));
    const sh=new THREE.Mesh(lathe([[.13,0],[.08,.16],[.078,.16],[.128,0]],24),new THREE.MeshStandardMaterial({color:0xe8d8b8,emissive:0xffb060,emissiveIntensity:.6,side:THREE.DoubleSide,roughness:.9}));sh.position.y=.26;lp.add(sh);
-   const gl=glowSprite(0xffc27a,.7,.5);gl.position.y=.33;lp.add(gl);const ll=new THREE.PointLight(0xffb070,.5,2.2,2);ll.position.set(13.55,.95,11.1);scene.add(ll);
+   const gl=glowSprite(0xffc27a,.7,.5);gl.position.y=.33;lp.add(gl);const ll=new THREE.PointLight(0xffb070,.5,2.2,2);ll.position.set(13.5,.95,11.1);scene.add(ll);
    const bk=clutterItem('books');bk.position.set(13.5,.55,11.0);scene.add(bk);}
   persianRug(11.4,1.35,3.0,1.5);persianRug(11.75,9.0,1.8,2.2);
   // bar: canopy over the counter, cluttered back bar, hanging plants, radio
@@ -1845,6 +1845,12 @@ const DRINKS=[
 let musicOn=true,breathOn=false;
 const WORK={on:false,hidePanel:false,t:0,nextServe:0,nextRest:0};
 const PT={on:false}; // desk window (passthrough) in the VR visit
+// VR frame-rate guard: measures real frame times; if the headset can't keep up for a while, it steps the cost down
+// (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
+const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[]};
+function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
+  const tgt=1/72;if(PERF.ema>tgt*1.18){PERF.slow+=rawDt;if(PERF.slow>2.5&&PERF.level<2){PERF.level++;PERF.slow=0;if(PERF.level===2){SB_LK_NOW=3;sbLights();}}}else PERF.slow=Math.max(0,PERF.slow-rawDt*.5);}
+let SB_LK_NOW=5;
 const MENU={hidden:true};
 const KISSCAM={k:0,back:0,fovSet:false};
 const POST={on:(()=>{try{return localStorage.getItem('amayadori.post')!=='off';}catch(e){return true;}})(),composer:null,grade:null};
@@ -1878,12 +1884,13 @@ menuMini.mesh.visible=false;scene.add(menuMini.mesh);
 const dbgVR=new THREE.Group();dbgVR.visible=false;scene.add(dbgVR);const dbgVRBtns=[];
 {const doms=[...document.querySelectorAll('#debug button[data-dbg]')],cols=3,rows=Math.ceil(doms.length/cols);
  const ver=(document.querySelector('#debug div')||{}).textContent||'';
- const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver,H*.4,H*.32,H*.3,600,'#ffffff');const st=($('dbgStat')||{}).textContent||'';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
+ const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver+'　'+Math.round(PERF.fps)+'fps　描画'+(renderer.info.render.calls)+'　軽量化Lv'+PERF.level,H*.4,H*.32,H*.3,600,'#ffffff');const st=($('dbgStat')||{}).textContent||'';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
  top.mesh.position.set(0,.13,0);dbgVR.add(top.mesh);dbgVRBtns.push(top);
  doms.forEach((d,i)=>{const b=makeButton(.215,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffb627');let t=d.textContent.trim();g.font=`600 ${H*.34}px ${JPFONT}`;while(g.measureText(t).width>W-H*.6&&t.length>2)t=t.slice(0,-1);glassText(g,t,W/2,H/2,H*.34,600,'#ffffff','center');},
    ()=>{d.click();setTimeout(()=>dbgVRBtns.forEach(x=>x.redraw()),120);});
    b.mesh.position.set(((i%cols)-1)*.225,.07-Math.floor(i/cols)*.056,0);dbgVR.add(b.mesh);dbgVRBtns.push(b);});
  const cl=makeButton(.215,.05,btnDraw('閉じる',null,'#98a0bd'),()=>toggleDbgVR());cl.mesh.position.set(.225,.07-rows*.056,0);dbgVR.add(cl.mesh);}
+setInterval(()=>{if(dbgVR.visible&&dbgVRBtns[0])dbgVRBtns[0].redraw();},1000);
 function toggleDbgVR(){dbgVR.visible=!dbgVR.visible;if(!dbgVR.visible)return;const s=SPACES[space].seats[seatIdx],e=s.eye||1.32;
   try{$('debug').dispatchEvent(new Event('dbgstat'));}catch(e){}
   dbgVR.position.copy(s.pos).add(fwdOf(s.yaw).multiplyScalar(.6)).add(rightOf(s.yaw).multiplyScalar(-.42));dbgVR.position.y=s.pos.y+e-.12;dbgVR.lookAt(s.pos.x,s.pos.y+e,s.pos.z);dbgVR.scale.setScalar(.85);dbgVRBtns.forEach(b=>b.redraw());}
@@ -2488,7 +2495,7 @@ $('vrbtn').addEventListener('click',async()=>{
     let s=null,pt=false;const opt={optionalFeatures:['local-floor','bounded-floor','hand-tracking']};
     if(!$('arbtn').hidden){try{s=await navigator.xr.requestSession('immersive-ar',opt);pt=true;}catch(e){s=null;}}
     if(!s)s=await navigator.xr.requestSession('immersive-vr',opt);
-    renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);window.__xrPT=pt;PT.on=false;
+    renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(1); /* full resolution: picture quality first */await renderer.xr.setSession(s);window.__xrPT=pt;PT.on=false;
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
     enter('cafe');
     xrMode='vr';wsHole.visible=false;layoutMenu();wsLayout();
@@ -2719,7 +2726,7 @@ function startGirlsTalk(){const y=staffOf('yui'),m=staffOf('miya');if(!y||!m||!y
 const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜は、時間がゆっくり流れます」','「{wink}おかわりはいつでもどうぞ。急ぐ理由はここにはありません」','「下の通りの傘、上から見ると花畑みたいなんですよ」','「{shy}閉店時間は決めていないんです。好きなだけいてくださいね」','「{worry}寒くないですか？ 暖房、少し上げましょうか」','「{pout}……私のこと、ちゃんと見てます？ ふふ、冗談です」','「{worry}今日は、少しお疲れみたいですね」','「{wink}その席、あなたの指定席にしておきますね」'];
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
-  const now=performance.now();const dt=Math.min(.05,(now-lastT)/1000);lastT=now;t+=dt;
+  const now=performance.now();const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
   const xr=renderer.xr.isPresenting;camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
@@ -2727,7 +2734,8 @@ function tick(){
     const ty=Math.atan2(-d.x,-d.z)-SPACES[space].seats[seatIdx].yaw,tp=Math.atan2(d.y,Math.hypot(d.x,d.z)),kk=Math.min(1,dt*3)*KISSCAM.k;
     yaw+=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw))*kk;pitch+=(clamp(tp,-1.2,1.2)-pitch)*kk;}
   const rp=rainPos;weatherTick(dt);dayTick(dt);
-  if(rain.visible){const street=space==='cafe'&&WEATHER.k>.35;for(let i=0;i<RAIN;i++){const k=i*6,v=rainSpd[i]*dt;rp[k+1]-=v;rp[k+4]-=v;if(rp[k+1]<0){
+  const rainN=xr?1400:RAIN;rainGeo.setDrawRange(0,rainN*2);
+  if(rain.visible){const street=space==='cafe'&&WEATHER.k>.35;for(let i=0;i<rainN;i++){const k=i*6,v=rainSpd[i]*dt;rp[k+1]-=v;rp[k+4]-=v;if(rp[k+1]<0){
     if(street&&(i&3)===0){const wx=rain.position.x+rp[k]*rain.scale.x;if(wx<7.9)spawnSplash(wx,rain.position.z+rp[k+2]);}
     rp[k+1]+=32;rp[k+4]+=32;holeFix(i);}}rainGeo.attributes.position.needsUpdate=true;}
   updateSplashes(dt);
@@ -2736,8 +2744,8 @@ function tick(){
   for(const s of signs)if(s.flicker)s.mat.opacity=Math.random()<.03?.2:1;
   warnMat.opacity=(t%2.4)<.35?1:.12;
   holo.rotation.y+=dt*.12;holoRing.rotation.z+=dt*.3;
-  bbT+=dt;if(bbT>.1){bbT=0;drawBillboard(t);}
-  if(space==='cafe'){glassT+=dt;if(glassT>.05){window.__drawGlass(glassT);glassT=0;}}
+  bbT+=dt;if(bbT>(xr?.3:.1)){bbT=0;drawBillboard(t);}
+  if(space==='cafe'){glassT+=dt;if(glassT>(xr?(PERF.level?.2:.12):.05)){window.__drawGlass(glassT);glassT=0;}}
   const head=new V3();camera.getWorldPosition(head);
   for(const r of robots){if(!r)continue;if(r.vrm)r.g.visible=r.space===space;if(r.space&&r.space!==space)continue;r.update(t,dt,head);}
   for(const s of steamSprites){s.userData.ph=(s.userData.ph+dt*.22)%1;const p=s.userData.ph;s.position.set(Math.sin(p*6+t)*.012,(s.userData.y0||.09)+p*.2,Math.cos(p*5+t)*.006);s.scale.setScalar(.03+p*.11);s.material.opacity=Math.sin(p*Math.PI)*.16;}
@@ -3016,7 +3024,7 @@ function signHalos(){const add=[];scene.traverse(o=>{const m=o.material;if(!o.is
 let gradeScanT=0;
 function updateGrade(dt,xr){const composerOn=POST.on&&POST.composer&&!xr;GRADE_U.uGradeOn.value=(!composerOn&&POST.on)?1:0;GRADE_U.uGradeT.value=performance.now()/1000;
   gradeScanT-=dt;if(gradeScanT<=0){gradeScanT=2;gradeScene();}
-  const showHalo=POST.on&&xr;if(POST.haloShown!==showHalo){POST.haloShown=showHalo;scene.traverse(o=>{if(o.userData.vrOnly)o.visible=showHalo;});}}
+  const showHalo=POST.on&&xr;if(POST.haloShown!==showHalo){POST.haloShown=showHalo;scene.traverse(o=>{if(o.userData.vrOnly)o.visible=showHalo;});if(showHalo&&SB.ready)sbLate(o=>o.userData.vrOnly);}}
 signHalos();gradeScene();
 applySeat();rig.rotation.y=SPACES.cafe.seats[seatIdx].yaw+.3;
 /* ---------- the player's own body (player.glb: VRM 1.0 humanoid, loaded as plain glTF) ---------- */
@@ -3487,6 +3495,12 @@ const TOWEL_GEO=(()=>{const g=new THREE.BoxGeometry(.13,.016,.1,10,2,8),p=g.attr
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const ex=Math.abs(v.x)/.065,ez=Math.abs(v.z)/.05,e=Math.max(ex,ez);
     v.y*=1-.45*Math.pow(e,6);v.y-=.006*Math.pow(ex,3)+.004*Math.pow(ez,3);v.y+=.0015*Math.sin(v.x*90)*Math.cos(v.z*70);p.setXYZ(i,v.x,v.y,v.z);}
   g.computeVertexNormals();return g;})();
+const TOWEL_MAT2=TOWEL_MAT.clone();TOWEL_MAT2.side=THREE.DoubleSide;
+const TOWEL_FLAT=(()=>{const g=new THREE.PlaneGeometry(.22,.22,14,14);g.rotateX(-Math.PI/2);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.0015*Math.sin(x*70+z*25)+.001*Math.cos(z*90));}g.computeVertexNormals();return g;})();
+const TOWEL_HANG=(()=>{const g=new THREE.PlaneGeometry(.2,.24,12,14);const p=g.attributes.position;g.translate(0,-.12,0);
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=clamp(-y/.24,0,1),k=.15+.85*Math.min(1,t*1.6);
+    p.setXYZ(i,x*k+.02*t,y,.012*Math.sin(x*55+t*3)*(1-.4*t)+.02*t*t);}g.computeVertexNormals();return g;})();
 function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const B=THREE_VRM.VRMSchema.HumanoidBoneName,E=THREE_VRM.VRMSchema.BlendShapePresetName,P=(charId==='miya'?STAFF_PLAN_M:STAFF_PLAN)[sp],SC=1.03,SD=charId==='miya'?.08:.12;
   const g=new THREE.Group();g.position.copy(P.home);let bodyYaw=P.yaw;g.rotation.y=bodyYaw;
@@ -3505,7 +3519,13 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     out.c=out.c||new V3();out.f=out.f||new V3();out.a=out.a||new V3();out.n=out.n||new V3();
     out.c.copy(_pa).lerp(_pb,.6);out.f.copy(_pb).sub(_pa).normalize();Pm.i.getWorldPosition(_pc2);out.a.copy(_pc2);Pm.l.getWorldPosition(_pc2);out.a.sub(_pc2);out.a.addScaledVector(out.f,-out.a.dot(out.f)).normalize();
     out.n.crossVectors(out.f,out.a).multiplyScalar(Pm.sg||1);return out;}
-  for(const sd of ['left','right']){g.updateMatrixWorld(true);PALM[sd].sg=sd==='left'?-1:1;const fr=palm(sd,{});if(fr){ // anatomy: palm = (wrist->fingers) x (little->index), flipped for the left hand; does not depend on the pose at load time
+  for(const sd of ['left','right']){g.updateMatrixWorld(true);PALM[sd].sg=1;
+    { // which side is the palm? bend the index finger the way fingers bend and see which way its tip moves (no guessing from axes or poses)
+      const L2=sd==='left',segs=['Proximal','Intermediate','Distal'].map(k=>bone((L2?'Left':'Right')+'Index'+k)).filter(Boolean);
+      if(segs.length===3){const tipOf=()=>{g.updateMatrixWorld(true);const a2=segs[2].getWorldPosition(new V3()),b2=segs[1].getWorldPosition(new V3());return a2.add(a2.clone().sub(b2));};
+        const r0=segs.map(b=>b.rotation.z),t0=tipOf();segs.forEach(b=>b.rotation.z=(L2?-1:1)*.9);const t1=tipOf();segs.forEach((b,i)=>b.rotation.z=r0[i]);g.updateMatrixWorld(true);
+        const fr0=palm(sd,{});if(fr0)PALM[sd].sg=t1.sub(t0).dot(fr0.n)>=0?1:-1;}}
+    const fr=palm(sd,{});if(fr){
       const gq=g.getWorldQuaternion(new THREE.Quaternion()).invert();PALM[sd].q0=gq.clone().multiply(PALM[sd].H.getWorldQuaternion(new THREE.Quaternion()));
       const f2=palm(sd,{});PALM[sd].f0=f2.f.clone().applyQuaternion(gq);PALM[sd].n0=f2.n.clone().applyQuaternion(gq);}}
   // turn a hand (world) so its fingers point along fW and its palm faces pW
@@ -3514,6 +3534,18 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     const f=fW.clone().applyQuaternion(gi).normalize(),n=pW.clone().applyQuaternion(gi);n.addScaledVector(f,-n.dot(f)).normalize();
     _hm1.makeBasis(f,n,new V3().crossVectors(f,n));const f0=Pm.f0,n0=Pm.n0.clone().addScaledVector(Pm.f0,-Pm.n0.dot(Pm.f0)).normalize();_hm2.makeBasis(f0,n0,new V3().crossVectors(f0,n0)).invert();
     _hq.setFromRotationMatrix(_hm1.multiply(_hm2));const wq=gq.clone().multiply(_hq).multiply(Pm.q0);const pq=Pm.H.parent.getWorldQuaternion(new THREE.Quaternion()).invert();Pm.H.quaternion.copy(pq.multiply(wq));Pm.H.updateMatrixWorld(true);}
+  // turn the palm the way a person does: mostly by rolling the forearm (70 %), the rest at the wrist, then bend the wrist so the fingers
+  // point level (fY = wanted vertical component). Never spins the hand around on its own (that twisted the sleeve like a candy wrapper).
+  const _oq=new THREE.Quaternion(),_ofr={};
+  function rotBoneW(b,q){const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();b.quaternion.copy(pq.multiply(q.clone().multiply(wq)));b.updateMatrixWorld(true);}
+  function orientHand(sd,LA0,pW,fY){const Hh=PALM[sd].H;if(!Hh||!LA0||!palm(sd,_ofr))return;
+    const ax=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3())).normalize();
+    const nP=_ofr.n.clone().addScaledVector(ax,-_ofr.n.dot(ax)),pP=pW.clone().addScaledVector(ax,-pW.dot(ax));
+    if(nP.lengthSq()>1e-6&&pP.lengthSq()>1e-6){nP.normalize();pP.normalize();let th=Math.atan2(new V3().crossVectors(nP,pP).dot(ax),nP.dot(pP));th=clamp(th,-3.1,3.1);
+      rotBoneW(LA0,_oq.setFromAxisAngle(ax,th*.7));rotBoneW(Hh,_oq.setFromAxisAngle(ax,th*.3));}
+    if(fY!=null&&palm(sd,_ofr)){const ft=_ofr.f.clone();ft.y=0;if(ft.lengthSq()>1e-6){ft.normalize();ft.y=fY;ft.normalize();
+      // bend only about the knuckle line (the wrist's real hinge), so the palm keeps facing where it was turned
+      const A=_ofr.a.clone(),fp=ft.addScaledVector(A,-ft.dot(A));if(fp.lengthSq()>1e-6){fp.normalize();const ang=Math.atan2(new V3().crossVectors(_ofr.f,fp).dot(A),_ofr.f.dot(fp));rotBoneW(Hh,_oq.setFromAxisAngle(A,clamp(ang,-.9,.9)));}}}}
   const fingers=['Index','Middle','Ring','Little','Thumb'].flatMap(f=>['Left','Right'].flatMap(sd=>['Proximal','Intermediate','Distal'].map(k=>({n:bone(sd+f+k),s:sd==='Left'?1:-1,th:f==='Thumb',seg:k})))).filter(x=>x.n);
   // bone lengths (world metres) for the two-bone IK
   g.updateMatrixWorld(true);const pa=new V3(),pb=new V3();
@@ -3533,7 +3565,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
        const d=new THREE.Mesh(new THREE.PlaneGeometry(.042*SC,.042*SC),blushMat);d.position.copy(at).addScaledVector(nrm,.0015);d.lookAt(at.clone().add(nrm));d.renderOrder=5;scene.add(d);head.attach(d);d.userData.base=d.position.clone();d.userData.sc=d.scale.clone();d.userData.dir=head.worldToLocal(at.clone().addScaledVector(out,.01)).sub(head.worldToLocal(at.clone()));d.userData.up=head.worldToLocal(at.clone().setY(at.y+.01)).sub(head.worldToLocal(at.clone()));blushes.push(d);}}}
   let blushK=0;
   // props held in the hands (hand-bone frame: left hand points -x, right hand +x, palm -y)
-  const cloth=new THREE.Mesh(TOWEL_GEO,TOWEL_MAT);cloth.userData.noBatch=true;scene.add(cloth);cloth.visible=false; // folded bar towel, placed against her palm every frame
+  const cloth=new THREE.Mesh(TOWEL_FLAT,TOWEL_MAT2),clothH=new THREE.Mesh(TOWEL_HANG,TOWEL_MAT2);cloth.userData.noBatch=clothH.userData.noBatch=true;scene.add(cloth,clothH);cloth.visible=clothH.visible=false; // open towel under the palm when wiping / gathered in the fist otherwise
   const hGlass=tumbler();hGlass.scale.setScalar(.9);scene.add(hGlass);hGlass.visible=false;
   const hShaker=shaker();hShaker.scale.setScalar(.85);hShaker.position.set(.06,-.07,.11);hShaker.rotation.x=-Math.PI/2;if(rH)rH.add(hShaker);hShaker.visible=false;
   const holdM=new THREE.MeshStandardMaterial({color:0xf6f3ee,roughness:.4});
@@ -3861,24 +3893,30 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       if(lH)lH.rotation.set(0,relax?.2:0,relax?.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?-.35:.12));
       if(rH)rH.rotation.set(-leanK*.9,relax?-.2:0,relax?-.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?.35:-.12));
       const wkOn0=workK>.3,prog0=clamp((o._we||0)/(o._wd||1),0,1),cloJob=CLOTH_KINDS.has(workKind)&&wkOn0;
-      cloth.visible=!!o._cloth||cloJob||(workKind==='fetch'&&((o._fetch==='cloth'&&prog0>.5)||(o._fetch==='clothBack'&&prog0<.5)));
+      const clothVis=!!o._cloth||cloJob||(workKind==='fetch'&&((o._fetch==='cloth'&&prog0>.5)||(o._fetch==='clothBack'&&prog0<.5)));
       hGlass.visible=workKind==='polish'&&workK>.3;hShaker.visible=workKind==='shake'&&workK>.3;
       const seatedHands=sitK>.5&&(sitPose==='table'||sitPose==='lean')&&lapK<.01;
       if(seatedHands){ // seated beside you: loose fists, backs of the hands up, resting on the counter top
         const f2=fwd.clone();for(const [sd,LA0] of [['left',lLA],['right',rLA]]){const Hh=PALM[sd].H;if(!Hh||!LA0)continue;const fa=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3()));fa.y=0;if(fa.lengthSq()<1e-6)fa.copy(f2);
-          if(!(sd==='left'&&leanK>.5&&false))aimHand(sd,fa.normalize().addScaledVector(f2,.3).normalize().setY(-.03),new V3(0,-1,0));}}
+          orientHand(sd,LA0,new V3(0,-1,0),-.08);}}
       const holdL=(o._carry==='cup'||o._carry==='glass'||(workKind==='milk'&&wkOn0)||(workKind==='pour'&&wkOn0)),holdR=hGlass.visible||hShaker.visible||(wkOn0&&(workKind==='milk'||workKind==='kettle'||workKind==='pour'||(workKind==='reach'&&prog0>.5)));
-      const clothFlat=cloJob&&workKind!=='polish';
+      const clothFlat=cloJob&&workKind!=='polish';cloth.visible=clothVis&&clothFlat;clothH.visible=clothVis&&!clothFlat;
       { // holding a cup or glass: turn the wrist so the palm faces the cup from the side (fingers wrap around it, thumb on the other side)
         const lwv=new V3(fwd.z,0,-fwd.x);
-        const side=(sd,LA0,pal)=>{const Hh=PALM[sd].H;if(!Hh||!LA0)return;const fa=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3()));fa.y=0;if(fa.lengthSq()<1e-6)fa.copy(fwd);fa.normalize().addScaledVector(fwd,.5).normalize();aimHand(sd,fa,pal);};
+        const side=(sd,LA0,pal)=>orientHand(sd,LA0,pal,-.1);
         if(holdL&&!seatedHands)side('left',lLA,lwv.clone().negate().setY(-.15));
-        if(hGlass.visible&&!seatedHands)side('right',rLA,lwv.clone().setY(-.15));}
-      const curlL=seatedHands?.8:holdL?1.0:cloth.visible?(clothFlat?.12:.55):(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.2;
-      const curlR=seatedHands?.8:holdR?1.0:(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.2;
-      for(const f of fingers){const c=f.s>0?curlL:curlR;
-        if(f.th){ // thumb folds across the index finger (measured: proximal (-1.2, ±0.9, ∓0.3), the outer joints 60 % of that); half-way when holding a cup
-          const t=c>.9?1:c>.5?.55:.18,k=f.seg==='Proximal'?1:.6;f.n.rotation.set(-1.2*t*k,f.s*.9*t*k,-f.s*.3*t*k);}
+        if(hGlass.visible&&!seatedHands)side('right',rLA,lwv.clone().setY(-.15));
+        if(clothFlat)orientHand('left',lLA,workKind==='wall'?fwd.clone():new V3(0,-1,0),workKind==='wall'?null:-.05);
+        const hipY=g.position.y+.95,hang=sitK<.3&&lapK<.01&&o._kiss==null&&!workKind&&leanK<.05; // arms hanging (hands below the waist): checked per hand below
+        if(hang){ // arms down (standing, walking, carrying the towel): palms face the thighs, a little to the back; backs of the hands outward
+          if(!holdL&&lH&&lLA&&lH.getWorldPosition(va).y<lLA.getWorldPosition(vb).y)orientHand('left',lLA,lwv.clone().negate().addScaledVector(fwd,-.25).normalize(),null);
+          if(!holdR&&rH&&rLA&&rH.getWorldPosition(va).y<rLA.getWorldPosition(vb).y)orientHand('right',rLA,lwv.clone().addScaledVector(fwd,-.25).normalize(),null);}} // wiping: the open hand lies flat on the towel
+      const curlL=seatedHands?.7:holdL?1.0:clothVis?(clothFlat?.08:1.0):(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.45;
+      const curlR=seatedHands?.7:holdR?1.0:(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.45;
+      for(const f of fingers){const c0=f.s>0?curlL:curlR,hc=f.s>0?holdL:holdR,c=f.th&&hc?.5:c0; // around a cup the thumb stays half-open, on the far side of the cup
+        if(f.th){ // thumb poses fitted on the model (tip beside the open hand / in front of the index finger / over the fist), blended by how closed the hand is
+          const P0=[-1.2,.9,-.9,.6],P1=[-.3,.9,-.9,0],P2=[0,.9,-.9,.3],u=c<=.15?0:c<.45?(c-.15)/.3:c<.9?1+(c-.45)/.45:2;
+          const q=u<=1?P0.map((v,i)=>v+(P1[i]-v)*u):P1.map((v,i)=>v+(P2[i]-v)*(u-1)),k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
         else f.n.rotation.z=-f.s*c*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion is -z on the left hand, +z on the right (was bending the fingers backwards)
       const wkOn=workK>.3,prog=clamp((o._we||0)/(o._wd||1),0,1);
       hPitcher.visible=wkOn&&workKind==='milk';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&(workKind==='pour'||(workKind==='reach'&&prog>.5));
@@ -3889,10 +3927,13 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         const gripUp=(m,sd,r,h)=>{if(!m.visible||!palm(sd,fr))return;const nh=Math.hypot(fr.n.x,fr.n.z),nv=Math.abs(fr.n.y);
           const cen=fr.c.clone().addScaledVector(fr.n,r*nh+h*.5*nv+.01).addScaledVector(fr.f,.012);m.position.copy(cen).addScaledVector(up,-h*.5);m.quaternion.setFromAxisAngle(up,bodyYaw);};
         gripUp(lCup,'left',.042,.072);gripUp(lGlass,'left',.032,.09);gripUp(hGlass,'right',.032,.09);
-        if(cloth.visible&&palm('left',fr)){ // the towel: flat under the palm when wiping, folded over the fingers otherwise
-          const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
-          cloth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));cloth.position.copy(fr.c).addScaledVector(fr.n,clothFlat?.013:.02).addScaledVector(fr.f,clothFlat?.015:.03);
-          cloth.scale.set(1,1,clothFlat?1:.8);}}
+        if(clothVis&&palm('left',fr)){
+          if(clothFlat){ // open towel lying under the flat hand, sticking out past the fingertips and the sides (like wiping with a napkin)
+            const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
+            cloth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));cloth.position.copy(fr.c).addScaledVector(fr.n,.011).addScaledVector(fr.f,.035);}
+          else{ // a corner gripped in the fist, the rest hanging down
+            const X=fr.a.clone();X.y=0;if(X.lengthSq()<1e-6)X.set(1,0,0);X.normalize();const Y=new V3(0,1,0),Z=new V3().crossVectors(X,Y);
+            clothH.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));clothH.position.copy(fr.c).addScaledVector(fr.n,.022).addScaledVector(fr.f,.015).add(new V3(0,.02,0));}}}
       const pourTilt=(workKind==='milk'||workKind==='kettle'||workKind==='pour')?Math.min(1,prog*4)*Math.min(1,(1-prog)*5):0;
       if(rH&&pourTilt>0)rH.rotation.x+=-.9*pourTilt;
       if(pourTilt>.6&&pourLiq!=null&&rH){rH.getWorldPosition(va);va.addScaledVector(fwd,.06);va.y-=.02;const bottom=P.home.y+(workKind==='kettle'?1.0:1.06);
@@ -3924,7 +3965,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       {const close=lapK>.01||o._kiss!=null||kissK>.01;let tgt=0; // never let her face come closer than ~17 cm to the eyes
         if(close&&head){head.updateWorldMatrix(true,false);const hp=head.getWorldPosition(new V3()),d=hp.distanceTo(viewer);tgt=clamp((o._push||0)+(d<.17?(.17-d)*.8:-dt*.05),0,.3);}
         const dir=new V3(g.position.x-viewer.x,0,g.position.z-viewer.z);if(dir.lengthSq()<1e-6)dir.set(0,0,1);dir.normalize();o._pushDir=dir;o._push=tgt;if(tgt)g.position.addScaledVector(dir,tgt);}
-      vrm.update(dt); // every frame: hair, skirt and expressions stay smooth at any distance
+      {o._acc=(o._acc||0)+dt;const far=PERF.level>=1&&g.position.distanceTo(viewer)>1.5;o._f=(o._f||0)+1;if(!far||(o._f+(o.char==='miya'?1:0))%2===0){vrm.update(o._acc);o._acc=0;}} // every frame (half rate only for a far girl when the headset is struggling)
     }};
   return o;
 }
@@ -4021,15 +4062,14 @@ function sbParts(o){const g=o.geometry,parts=[],arr=Array.isArray(o.material);
     let tint=null;if(o.isInstancedMesh&&o.instanceColor){o.getColorAt(i,ic);tint=ic.clone();}
     for(const r of ranges)parts.push({M,tint,s:r.s,c:r.c,m:r.m});}
   return parts;}
-function sbBuildAll(){const _s=new THREE.Sphere();SB.why={};const why=k=>SB.why[k]=(SB.why[k]||0)+1;
-  for(const [o,mw,ms] of SB.snap){if(!sbCandidate(o)){why('cand');continue;}if(!o.matrixWorld.equals(mw)){why('moved');continue;}if(sbMatState(o)!==ms){why('mat');continue;}
+function sbTryAdd(o,why){const _s=new THREE.Sphere();
     const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
     const parts=sbParts(o);let ok=parts.length>0;
     const atl=[];
     for(const pt of parts){let sm=pt.m;if(sbAtlasable(pt.m,g)){const a=sbAtlasPlace(pt.m.map);if(a){pt.uvR=a.r;sm=sbAtlasMat(pt.m,a.tex);atl.push([pt.m.map,pt.m.map.version]);}}
       else if(sbBakeable(pt.m)){const t=pt.m.map;pt.uvT=[t.repeat.x,t.repeat.y,t.offset.x,t.offset.y];sm=sbBakeMat(pt.m);}
       pt.cm=sbCanon(sm);if(!pt.cm){ok=false;why('sig');break;}_s.copy(g.boundingSphere).applyMatrix4(pt.M);pt.ctr=_s.center.clone();}
-    if(!ok)continue;
+    if(!ok)return false;
     const ol=o.children.find(k=>k.userData.isOutline&&k.isMesh&&k.geometry===g&&!!k.isInstancedMesh===!!o.isInstancedMesh);
     const attrs=['position',g.attributes.normal?'normal':'',g.attributes.uv?'uv':'',g.attributes.uv2?'uv2':''].join(',');
     const it={o,ol,mw:o.matrixWorld.clone(),ms:sbMatState(o),mat:o.material,keys:new Set(),live:true,atl};
@@ -4037,12 +4077,51 @@ function sbBuildAll(){const _s=new THREE.Sphere();SB.why={};const why=k=>SB.why[
       pt.key=pt.cm.uuid+'#'+attrs+'#'+o.renderOrder+'#'+sbCell(c,tr);
       sbAdd(pt.key,it,pt,pt.cm,false,o.renderOrder);
       if(ol){const op={M:pt.M,tint:null,s:pt.s,c:pt.c,ctr:pt.ctr,m:null};sbAdd('OL#'+sbCell(c,false),it,op,outlineMat,true,0);}}
-    SB.items.push(it);o.layers.set(SB.HIDE);if(ol)ol.layers.set(SB.HIDE);}
-  SB.snap=null;sbRebuild();SB.ready=true;}
+    SB.items.push(it);o.layers.set(SB.HIDE);if(ol)ol.layers.set(SB.HIDE);
+  return true;}
+function sbBuildAll(){const _s=new THREE.Sphere();SB.why={};const why=k=>SB.why[k]=(SB.why[k]||0)+1;
+  for(const [o,mw,ms] of SB.snap){if(!sbCandidate(o)){why('cand');continue;}if(!o.matrixWorld.equals(mw)){why('moved');continue;}if(sbMatState(o)!==ms){why('mat');continue;}
+    sbTryAdd(o,why);}
+  SB.snap=null;sbRebuild();spbBuild();SB.ready=true;}
+// ---- sprite batch: every static glow sprite (lamp halos, bulbs) of one texture is drawn as a single billboard mesh
+const SPB={items:[],groups:new Map(),ci:0};
+const SPB_VS=`attribute vec2 corner;attribute vec2 sscale;attribute vec4 col4;varying vec2 vUv;varying vec4 vCol;
+#include <fog_pars_vertex>
+void main(){vUv=uv;vCol=col4;vec4 mvPosition=modelViewMatrix*vec4(position,1.0);mvPosition.xy+=corner*sscale;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`;
+const SPB_FS=`uniform sampler2D map;varying vec2 vUv;varying vec4 vCol;
+#include <fog_pars_fragment>
+void main(){vec4 t=texture2D(map,vUv);gl_FragColor=vec4(vCol.rgb*t.rgb,vCol.a*t.a);
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+#include <fog_fragment>
+}`;
+function spbBuild(){const list=[];scene.traverse(o=>{if(o.isSprite&&!o.userData.noBatch&&o.layers.mask===1&&o.material&&o.material.map&&!o.material.rotation&&o.center.x===.5&&o.center.y===.5&&sbWorldVisible(o))list.push(o);});
+  const ws=new V3();
+  for(const o of list){const m=o.material;o.updateWorldMatrix(true,false);const p=new V3().setFromMatrixPosition(o.matrixWorld);o.getWorldScale(ws);
+    const key=m.map.uuid+'|'+m.blending+'|'+m.depthTest+'|'+m.depthWrite+'|'+m.fog+'|'+(p.y>26?'b':'c')+'|'+o.renderOrder;let gr=SPB.groups.get(key);
+    if(!gr){gr={key,m,items:[],mesh:null};SPB.groups.set(key,gr);}
+    const it={o,p,sx:ws.x,sy:ws.y,mw:o.matrixWorld.clone(),st:m.color.getHex()+'|'+m.opacity+'|'+m.visible,gr,idx:gr.items.length,live:true};gr.items.push(it);SPB.items.push(it);}
+  for(const gr of SPB.groups.values()){const n=gr.items.length,P=new Float32Array(n*12),CO=new Float32Array(n*8),SC=new Float32Array(n*8),C4=new Float32Array(n*16),U=new Float32Array(n*8),I=new Uint32Array(n*6);
+    const cs=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],us=[[0,0],[1,0],[1,1],[0,1]];
+    gr.items.forEach((it,i)=>{const m=it.o.material;for(let k=0;k<4;k++){const v=i*4+k;P.set([it.p.x,it.p.y,it.p.z],v*3);CO.set(cs[k],v*2);SC.set([it.sx,it.sy],v*2);U.set(us[k],v*2);C4.set([m.color.r,m.color.g,m.color.b,m.opacity],v*4);}
+      I.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);it.o.layers.set(SB.HIDE);});
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('corner',new THREE.BufferAttribute(CO,2));g.setAttribute('sscale',new THREE.BufferAttribute(SC,2));
+    g.setAttribute('col4',new THREE.BufferAttribute(C4,4));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));g.computeBoundingSphere();g.boundingSphere.radius+=1;
+    const mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{map:{value:null}}]),vertexShader:SPB_VS,fragmentShader:SPB_FS,transparent:true,fog:gr.m.fog!==false,
+      blending:gr.m.blending,depthTest:gr.m.depthTest,depthWrite:gr.m.depthWrite});mat.uniforms.map.value=gr.m.map;mat.userData.graded=true;
+    const mesh=new THREE.Mesh(g,mat);mesh.renderOrder=gr.items[0].o.renderOrder;mesh.userData.sbBatch=true;mesh.userData.noBatch=true;mesh.userData.noOutline=true;scene.add(mesh);gr.mesh=mesh;}}
+function spbSweep(){const N=SPB.items.length;if(!N)return;const per=Math.max(1,Math.ceil(N/30));
+  for(let c=0;c<per;c++){const it=SPB.items[(SPB.ci+c)%N];if(!it.live)continue;const o=it.o,m=o.material;
+    if(!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||(m.color.getHex()+'|'+m.opacity+'|'+m.visible)!==it.st){it.live=false;o.layers.set(0);const a=it.gr.mesh.geometry.attributes.sscale;for(let k=0;k<4;k++)a.setXY(it.idx*4+k,0,0);a.needsUpdate=true;}}
+  SPB.ci=(SPB.ci+per)%N;}
+// objects that only appear later (e.g. the VR-only sign halos) are merged when they first show up
+function sbLate(test){const why=()=>{};scene.traverse(o=>{if(test(o)&&!SB.items.some(it=>it.o===o)&&sbCandidate(o))sbTryAdd(o,why);});if(SB.dirty.size)sbRebuild();}
 // cells: the whole café or the whole bar is one cell (the room is drawn at once anyway); outside, a 14 m grid. Transparent things use small cells so they still sort back-to-front.
-function sbCell(c,tr){if(tr)return 't'+Math.floor(c.x/4)+','+Math.floor(c.y/4)+','+Math.floor(c.z/4);
-  if(c.y>26)return Math.abs(c.x)<9&&c.z>26&&c.z<42?'bar':'b'+Math.floor(c.x/14)+','+Math.floor(c.z/14);
-  if(c.x>5&&c.x<19.5&&c.z>-2.5&&c.z<15.5&&c.y<7)return 'cafe';return 'o'+Math.floor(c.x/14)+','+Math.floor(c.y/14)+','+Math.floor(c.z/14);}
+function sbCell(c,tr){if(tr)return 't'+Math.floor(c.x/8)+','+Math.floor(c.y/26)+','+Math.floor(c.z/8);
+  if(c.y>26)return Math.abs(c.x)<9&&c.z>26&&c.z<42?'bar':'b'+Math.floor(c.x/40)+','+Math.floor(c.z/40);
+  if(c.x>5&&c.x<19.5&&c.z>-2.5&&c.z<15.5&&c.y<7)return 'cafe';return 'o'+Math.floor(c.x/40)+','+Math.floor(c.y/26)+','+Math.floor(c.z/40);}
 function sbAdd(k,it,pt,cm,outline,ro){let b=SB.batches.get(k);if(!b){b={key:k,parts:[],mesh:null,cm,outline,ro};SB.batches.set(k,b);}pt.it=it;b.parts.push(pt);it.keys.add(k);SB.dirty.add(b);}
 function sbGeom(b){const live=b.parts.filter(p=>p.it.live);if(!live.length)return null;const ctr=new V3();live.forEach(p=>ctr.add(p.ctr));ctr.multiplyScalar(1/live.length);
   const rng=p=>{const g=p.it.o.geometry,tot=g.index?g.index.count:g.attributes.position.count;const s=Math.max(0,p.s),e=Math.min(tot,p.c===Infinity?tot:s+p.c);return [s,e];};
@@ -4085,19 +4164,19 @@ function sbTick(){const now=performance.now();
   const N=SB.items.length;if(!N)return;const per=Math.max(1,Math.ceil(N/30));SB.ci=(SB.ci||0)%N;
   for(let c=0;c<per;c++){const it=SB.items[(SB.ci+c)%N];if(!it.live)continue;const o=it.o;
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
-  SB.ci=(SB.ci+per)%N;}
+  SB.ci=(SB.ci+per)%N;spbSweep();}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
 function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
-const SB_LK=5;
+const SB_LK=5; // (SB_LK_NOW may drop to 3 when the frame-rate guard steps down)
 function sbLights(){const ls=[];scene.children.forEach(o=>{if(o.isPointLight&&!o.userData.day){if(o.userData.sbI==null)o.userData.sbI=o.intensity;ls.push(o);}});
   if(!SB.vrLite){for(const l of ls){l.visible=true;l.intensity=l.userData.sbI;}return;}
   const C=SB.level==='bar'?new V3(0,53,34):new V3(12,1.5,6.5);
   const rel=ls.filter(l=>l.position.distanceTo(C)<(l.distance||30)+6).sort((a,b)=>b.userData.sbI*(b.distance||10)-a.userData.sbI*(a.distance||10));
-  const keep=rel.slice(0,SB_LK),rest=ls.filter(l=>!keep.includes(l));
-  for(const l of keep){l.visible=true;l.intensity=l.userData.sbI*(rel.length>SB_LK?1.25:1);}
-  let pad=SB_LK-keep.length;for(const l of rest){if(pad>0){l.visible=true;l.intensity=0;pad--;}else l.visible=false;}}
+  const K=SB_LK_NOW,keep=rel.slice(0,K),rest=ls.filter(l=>!keep.includes(l));
+  for(const l of keep){l.visible=true;l.intensity=l.userData.sbI*(rel.length>K?1.25+(K<5?.25:0):1);}
+  let pad=K-keep.length;for(const l of rest){if(pad>0){l.visible=true;l.intensity=0;pad--;}else l.visible=false;}}
 renderer.setAnimationLoop(tick);
 })();
 </script>
