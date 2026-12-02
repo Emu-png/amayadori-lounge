@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-02j</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-02k</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1539,7 +1539,7 @@ function cupShelf(x,y,z,ry){const g=new THREE.Group();g.position.set(x,y,z);g.ro
   const cupG=lathe([[0,0],[.03,0],[.036,.04],[.042,.075],[.039,.077],[.033,.04],[0,.006]],24);
   const cols=[0xf4f0e8,0x3a4a5a,0xc8a070,0xf4f0e8,0x8a3a2a];
   for(let k=0;k<5;k++){const c=new THREE.Mesh(cupG,new THREE.MeshStandardMaterial({color:cols[k],roughness:.35,side:THREE.DoubleSide}));c.position.set(-.38+k*.13,.03,.1);if(k%2)c.rotation.x=Math.PI,c.position.y=.108;g.add(c);}
-  for(let k=0;k<2;k++){const pl=new THREE.Mesh(new THREE.CylinderGeometry(.09,.08,.012,32),new THREE.MeshStandardMaterial({color:k?0xe8dcc8:0x2a3a4a,roughness:.4}));pl.rotation.x=Math.PI/2-.2;pl.position.set(.3+k*.04,.12,.05);g.add(pl);}
+  for(let k=0;k<2;k++){const pl=new THREE.Mesh(new THREE.CylinderGeometry(.09,.08,.012,32),new THREE.MeshStandardMaterial({color:k?0xe8dcc8:0x2a3a4a,roughness:.4}));pl.rotation.x=Math.PI/2-.2;pl.position.set(.3+k*.04,.125-k*.008,.032+k*.024);g.add(pl);} // two plates leaning on the wall, the light one in front of the dark one (they used to sit in the same spot and cut through each other)
   return g;}
 function cafeDecor(){
   // wall z=0 (art faces +z): small gallery above the booth + one large oil painting
