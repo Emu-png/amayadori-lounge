@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-01l</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-02d</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -359,7 +359,7 @@ const FACADE_STYLES=(function(){
     for(const L of litRects){const cx=L.x+L.w/2,cy=L.y+L.h*.55,rr=Math.max(L.w,L.h)*1.05,sg=ge.createRadialGradient(cx,cy,L.w*.3,cx,cy,rr);sg.addColorStop(0,`rgba(${L.col.map(v=>v*L.k*.16|0).join(',')},1)`);sg.addColorStop(1,'rgba(0,0,0,1)');ge.fillStyle=sg;ge.fillRect(cx-rr,cy-rr,rr*2,rr*2);}
     ge.restore();
     const T=t=>{const x=new THREE.CanvasTexture(t);x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=4;return x;};
-    const mat=new THREE.MeshStandardMaterial({map:T(c),emissive:0xffffff,emissiveMap:T(e),roughnessMap:T(r),bumpMap:T(b),bumpScale:.035,roughness:1,metalness:0,envMapIntensity:.9});mat.userData.fac={g,ge,slots:personSlots};return mat;
+    const mat=new THREE.MeshStandardMaterial({userData:{dayDim:1},map:T(c),emissive:0xffffff,emissiveMap:T(e),roughnessMap:T(r),bumpMap:T(b),bumpScale:.035,roughness:1,metalness:0,envMapIntensity:.9});mat.userData.fac={g,ge,slots:personSlots};return mat;
   }
   const o={};for(const k in SPEC)o[k]=mk(k);return o;
 })();
@@ -392,7 +392,7 @@ function facadeExtras(side,fx,z0,d,h,st,signs){
 const SHOPS=(function(){
   const mk=(draw)=>{const c=document.createElement('canvas');c.width=512;c.height=256;const e=document.createElement('canvas');e.width=512;e.height=256;draw(c.getContext('2d'),e.getContext('2d'));
     const T=t=>{const x=new THREE.CanvasTexture(t);x.wrapS=THREE.RepeatWrapping;return x;};
-    return new THREE.MeshStandardMaterial({map:T(c),emissive:0xffffff,emissiveMap:T(e),roughness:.4,metalness:.1});};
+    return new THREE.MeshStandardMaterial({userData:{dayDim:1},map:T(c),emissive:0xffffff,emissiveMap:T(e),roughness:.4,metalness:.1});};
   const frame=(g)=>{g.fillStyle='#1d1c20';g.fillRect(0,0,512,22);g.fillRect(0,0,10,256);g.fillRect(502,0,10,256);g.fillRect(250,22,10,234);};
   return [
     mk((g,e)=>{const gd=g.createLinearGradient(0,22,0,256);gd.addColorStop(0,'#ffe2b0');gd.addColorStop(1,'#a8743c');g.fillStyle=gd;g.fillRect(0,0,512,256);e.fillStyle='#000';e.fillRect(0,0,512,256);
@@ -543,6 +543,14 @@ function updateSplashes(dt){for(let i=0;i<SPL;i++){if(splLife[i]>.5)continue;spl
   _sm.makeScale(r,1,r);_sm.setPosition(splPos[i*3],splPos[i*3+1],splPos[i*3+2]);splashMesh.setMatrixAt(i,_sm);splashMesh.setColorAt(i,_sc.setRGB(a*.75,a*.82,a));}
   splashMesh.instanceMatrix.needsUpdate=true;splashMesh.instanceColor.needsUpdate=true;}
 rain.frustumCulled=false;scene.add(rain);
+// weather: a 50/50 chance of rain when you arrive, and it changes every 10-25 minutes while you stay (45 s fade in/out)
+const WEATHER={rain:Math.random()<.5,k:0,next:0,snd:0};WEATHER.k=WEATHER.rain?1:0;WEATHER.next=rand(600,1500);
+function weatherTick(dt){WEATHER.next-=dt;
+  if(WEATHER.next<=0){WEATHER.rain=!WEATHER.rain;WEATHER.next=rand(600,1500);
+    if(typeof active!=='undefined'&&active&&!WORK.on&&!choiceQ){const pc=presentChars();if(pc.length){setFocus(pick(pc));setTimeout(()=>caption(staffName()+'「'+(WEATHER.rain?pick(['{worry}あ……降ってきましたね。ゆっくりしていってください','{smile}雨ですね。……雨宿り、していきます？']):pick(['{smile}あ、雨……止みましたね','{smile}晴れてきましたね。窓の外、きれいですよ']))+'」'),15000);}}}
+  const tgt=WEATHER.rain?1:0;WEATHER.k+=clamp(tgt-WEATHER.k,-dt/45,dt/45);
+  rain.visible=WEATHER.k>.01;rain.material.opacity=.85*WEATHER.k;
+  WEATHER.snd+=dt;if(WEATHER.snd>.5&&typeof audio!=='undefined'&&audio.ctx){WEATHER.snd=0;audio.rainG.gain.setTargetAtTime(SPACES[space].rainVol*WEATHER.k,audio.ctx.currentTime,.4);}}
 
 /* ---------- reflections: small neon/amber environment (one per space; the café one is dim) ---------- */
 const ENV={};
@@ -971,6 +979,7 @@ function kitchenRoom(x0,x1,z0,z1,y0,h,opt){ // interior-facing box room
 
 /* ---------- café 「雨音」 (x 8..18, z 0..12) ---------- */
 const robots=[];
+const VISIT={last:-1e9}; // the last time a girl came to sit beside you (the two girls never come within 4 minutes of each other)
 (function(){
   const wallM=new THREE.MeshStandardMaterial({color:0x3a2a26,roughness:.85});
   const box=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||wallM);b.position.set(x,y,z);scene.add(b);return b;};
@@ -1102,14 +1111,14 @@ const robots=[];
   })();
   const drops=[];for(let i=0;i<140;i++)drops.push({x:rand(0,512),y:rand(0,256),r:rand(1.2,3.2),v:Math.random()<.25?rand(10,40):0});
   window.__drawGlass=function(dt){
-    const g=gc.getContext('2d');g.clearRect(0,0,512,256);g.fillStyle='rgba(150,170,220,.05)';g.fillRect(0,0,512,256);
+    const g=gc.getContext('2d'),wk=WEATHER.k;g.clearRect(0,0,512,256);if(wk<.01){if(!gc._dry){gc._dry=1;glassTex.needsUpdate=true;}return;}gc._dry=0;g.globalAlpha=wk;g.fillStyle='rgba(150,170,220,.05)';g.fillRect(0,0,512,256);
     for(const d of drops){
       if(d.v>0){d.y+=d.v*dt;if(d.y>262){d.y=-6;d.x=rand(0,512);}g.strokeStyle='rgba(210,225,255,.12)';g.lineWidth=d.r*.8;g.beginPath();g.moveTo(d.x,d.y-18);g.lineTo(d.x,d.y);g.stroke();}
       else if(Math.random()<.002)d.v=rand(14,40);
       g.fillStyle='rgba(225,235,255,.35)';g.beginPath();g.arc(d.x,d.y,d.r,0,7);g.fill();
       g.fillStyle='rgba(255,255,255,.55)';g.fillRect(d.x-d.r*.4,d.y-d.r*.5,1,1);
     }
-    glassTex.needsUpdate=true;
+    g.globalAlpha=1;glassTex.needsUpdate=true;
   };
   // window counter + stools
   const wtop=slab(.55,11.6,.05,.015,walnutTopM);wtop.position.set(8.35,.975,6);scene.add(wtop);
@@ -1520,8 +1529,9 @@ function wallClock(x,y,z,ry){const g=new THREE.Group();g.position.set(x,y,z);g.r
   face.rotation.x=Math.PI/2;face.position.z=.015;g.add(face);
   const rim=new THREE.Mesh(new THREE.TorusGeometry(.17,.012,10,48),brassM);rim.position.z=.032;g.add(rim);
   const hand=(len,wd,col)=>{const p=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(wd,len,.004),new THREE.MeshStandardMaterial({color:col}));m.position.y=len/2-.015;p.add(m);p.position.z=.036;g.add(p);return p;};
-  const hh=hand(.085,.009,0x111111),mh=hand(.125,.006,0x111111),sh=hand(.135,.002,0xa02020);
-  const set=()=>{const d=new Date(),h=d.getHours()%12,m=d.getMinutes(),s2=d.getSeconds()+d.getMilliseconds()/1000;hh.rotation.z=-(h+m/60)/12*Math.PI*2;mh.rotation.z=-(m+s2/60)/60*Math.PI*2;sh.rotation.z=-s2/60*Math.PI*2;};
+  const hh=hand(.085,.009,0x111111),mh=hand(.125,.006,0x111111);hh.userData.noBatch=mh.userData.noBatch=true; // no second hand
+  let lastMin=-1;const set=()=>{const d=new Date(),h=d.getHours()%12,m=d.getMinutes();if(m===lastMin)return;lastMin=m; // the hands jump once a minute, on the device's local time
+    hh.rotation.z=-(h+m/60)/12*Math.PI*2;mh.rotation.z=-m/60*Math.PI*2;};
   set();propAnims.push(set);return g;}
 function cupShelf(x,y,z,ry){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);
   const sl=slab(.9,.2,.03,.005,walnutTopM,.004);sl.position.set(0,0,.1);sl.rotation.y=0;g.add(sl);
@@ -2038,7 +2048,7 @@ const audio={ctx:null,
       for(let i=0;i<6;i++){const tt=t0+rand(0,BAR);const s=c.createBufferSource();s.buffer=this.noise;const g=c.createGain();g.gain.setValueAtTime(.012,tt);g.gain.exponentialRampToValueAtTime(.0001,tt+.02);
         const f=c.createBiquadFilter();f.type='highpass';f.frequency.value=2500;s.connect(f);f.connect(g);g.connect(this.music);s.start(tt,rand(0,1.5));s.stop(tt+.03);}
       this.nextBar+=BAR;this.bar++;}},
-  setSpace(sp){if(!this.ctx)return;const t=this.ctx.currentTime;this.rainF.frequency.setTargetAtTime(SPACES[sp].rainCut,t,.4);this.rainG.gain.setTargetAtTime(SPACES[sp].rainVol,t,.4);
+  setSpace(sp){if(!this.ctx)return;const t=this.ctx.currentTime;this.rainF.frequency.setTargetAtTime(SPACES[sp].rainCut,t,.4);this.rainG.gain.setTargetAtTime(SPACES[sp].rainVol*WEATHER.k,t,.4);
     this.cityF.frequency.setTargetAtTime(sp==='cafe'?900:3200,t,.5);this.murG.gain.setTargetAtTime(sp==='cafe'?.03:.016,t,.5);this.windG.gain.setTargetAtTime(sp==='cafe'?0:.03,t,.8);},
   pan(p){const c=this.ctx;if(c.createStereoPanner){const s=c.createStereoPanner();s.pan.value=p;return s;}return c.createGain();},
   car(){const c=this.ctx,t=c.currentTime,dur=rand(3,5),dir=Math.random()<.5?-1:1,bar=space==='bar';
@@ -2203,7 +2213,7 @@ function showChoice(Q){if(choiceQ)return false;choiceQ=Q;choiceOwner=FOCUS;choic
   choicePanel.position.copy(s2.pos).add(f.clone().multiplyScalar(flat?.9:.65)).add(rightOf(s2.yaw).multiplyScalar(flat?-.42:-.3));choicePanel.position.y=s2.pos.y+(flat?(s2.eye||1.42)-.15:1.12);
   choicePanel.lookAt(s2.pos.x,s2.pos.y+(flat?(s2.eye||1.42):1.25),s2.pos.z);choicePanel.visible=true;choiceBtns.forEach((b,i)=>{b.mesh.visible=i<Q.o.length;b.redraw();});
   caption(staffName()+'「'+Q.q+'」',25);return true;}
-function answerChoice(i){if(!choiceQ)return;setFocus(choiceOwner);const Q=choiceQ,o=Q.o[i];choiceQ=null;choicePanel.visible=false;
+function answerChoice(i){if(!choiceQ)return;playerActed();setFocus(choiceOwner);const Q=choiceQ,o=Q.o[i];choiceQ=null;choicePanel.visible=false;
   if(Q.id){LOVE.answers[Q.id]=o[3]||i;}
   if(Q===SULK_Q)addMemory('sulk','久しぶりに来て、拗ねられた夜');
   if(Q.onAnswer){Q.onAnswer(i);return;}
@@ -2215,18 +2225,40 @@ function askQuestion(){const st=loveStage();if(st<2||choiceQ||(window.AI_ON&&win
   const Q=pick(pool);LOVE.asked.push(Q.id);saveLove();return showChoice(Q);}
 // lines that remember your answers
 function memoryLines(){const a=LOVE.answers,out=[];
-  if(a.rain==='like')out.push('{smile}雨好きの{name}には、今夜は最高の夜ですね');
+  if(a.rain==='like'&&WEATHER.rain)out.push('{smile}雨好きの{name}には、今夜は最高の夜ですね');
   if(a.rain==='you')out.push('{shy}……「君がいるなら雨も好き」って言ってくれたの、まだ覚えてますからね');
   if(a.drink==='tea')out.push('{wink}{name}のために、いい茶葉、仕入れておきましたよ');
   if(a.drink==='coffee')out.push('{smile}今日の豆、{name}好みの深煎りにしてみました');
   return out;}
+// ---- daylight: the sky outside, the city's lit windows and the light coming in follow the real time of day (and the weather) ----
+// No direct sun reaches the café (it sits between buildings): in daytime it gets soft sky light through the street window, strongest
+// in the morning, fading deeper into the room. At night everything is exactly as before.
+const DAY={dl:0,warm:0,morn:0,sky:new THREE.Color(0x150a24),hemi:0,mats:new Set(),lights:[],t:99};
+const _skyN=new THREE.Color(0x150a24),_skyD=new THREE.Color(0xa4bdd8),_skyR=new THREE.Color(0x7e8996),_skyW=new THREE.Color(0xe2a27e),_wlD=new THREE.Color(0xeef3ff),_wlM=new THREE.Color(0xfff0da),_wlE=new THREE.Color(0xffc6a0);
+const _sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+function dayTick(dt){DAY.t+=dt;if(DAY.t<1)return;DAY.t=0;
+  const d=new Date(),h=d.getHours()+d.getMinutes()/60,wk=typeof WEATHER!=='undefined'?WEATHER.k:0;
+  const dl=_sst(5.2,7.2,h)*(1-_sst(16.8,18.8,h)),g2=x=>Math.exp(-x*x),warm=Math.max(g2((h-6.4)/.9),g2((h-17.6)/.9))*(1-.6*wk),morn=g2((h-8.6)/2.3);
+  DAY.dl=dl;DAY.warm=warm;DAY.morn=morn;
+  const day=_skyD.clone().lerp(_skyR,wk);day.lerp(_skyW,warm*.75);DAY.sky.copy(_skyN).lerp(day,Math.min(1,dl*1.15+warm*.25)*(1-.25*wk));
+  if(scene.fog)scene.fog.density=.014-.006*dl;
+  DAY.hemi=(space==='cafe'?.32:.5)*dl*(1-.4*wk);
+  GRIME_U.uDayAmb.value.copy(DAY.sky).lerp(new THREE.Color(0xffffff),.35).multiplyScalar(dl*(1-.35*wk)*.85);
+  hemi.color.setHex(space==='cafe'?0xffd9b8:0x6a4cff).lerp(new THREE.Color(0xe4ecff),dl*.75);hemi.groundColor.setHex(space==='cafe'?0x2a1a12:0x1a0820).lerp(new THREE.Color(0x4a4640),dl*.6);
+  for(const m of DAY.mats){if(m.userData.dayBase==null)m.userData.dayBase=m.emissiveIntensity;m.emissiveIntensity=m.userData.dayBase*(1-.85*dl);}
+  const inCafe=space==='cafe',wi=inCafe?dl*(1-.45*wk)*(.55+1.1*morn):0;
+  const wc=_wlD.clone().lerp(_wlM,morn).lerp(_wlE,warm*.8);
+  for(const l of DAY.lights){l.intensity=wi*l.userData.k;l.color.copy(wc);}}
+function dayInit(){scene.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m&&m.userData&&m.userData.dayDim)DAY.mats.add(m);});});
+  for(const [z,k] of [[RZ(3.2),1],[RZ(8.8),1]]){const l=new THREE.PointLight(0xeef3ff,0,7.5,1.6);l.position.set(8.55,2.05,z);l.userData.day=true;l.userData.k=k*1.2;scene.add(l);DAY.lights.push(l);}
+  DAY.t=99;dayTick(0);}
 // time of day (real clock)
 let bandOverride=null;
 function timeBand(){if(bandOverride)return bandOverride;const h=new Date().getHours();return h>=18&&h<22?'evening':h>=22||h<1?'night':h<4?'late':h<6?'dawn':'day';}
 const TIME_LINES={
   late:['{yawn}ふぁ……ご、ごめんなさい。こんな時間まで、起きてるんですね','{smile}夜中のお店って、なんだか秘密基地みたいじゃないですか？'],
-  dawn:['{worry}もうすぐ朝ですよ。……ここには朝、来ないですけど','{yawn}ふぁ……{name}も、眠くないですか？'],
-  day:['{wink}こんな明るい時間に来るなんて、珍しいですね。……ここはいつでも夜ですけど','{smile}お昼休みですか？ ゆっくりしていってくださいね'],
+  dawn:['{worry}もうすぐ朝ですよ。……空、少し明るくなってきました','{yawn}ふぁ……{name}も、眠くないですか？'],
+  day:['{smile}明るい時間に来るなんて、珍しいですね。……窓から入る光、気持ちいいでしょう？','{smile}お昼休みですか？ ゆっくりしていってくださいね'],
   night:['{smile}夜が深くなってきましたね。雨の音も、少しやさしくなった気がします'],
   evening:[]};
 const LATE_IDLE=['{yawn}ふぁ……。……今の、見なかったことにしてください','{shy}夜中になると、なんだか本音が出やすくなりますね','{worry}眠かったら、無理しないで帰ってくださいね。……ほんとは、いてほしいけど'];
@@ -2317,17 +2349,27 @@ function updateRomance3(dt){
   {const evt=robots.some(r=>r.inEvent&&r.inEvent()),s2=SPACES[space].seats[seatIdx];const ok=!evt&&!reader.visible&&!(s2&&s2.entry),want=ok&&!MENU.hidden&&!(WORK.on&&WORK.hidePanel);if(panel.visible!==want){panel.visible=want;if(!want)setHover(null);}
    menuMini.mesh.visible=ok&&active&&(WORK.on?WORK.hidePanel:MENU.hidden);}
   if(thunderFlash>0){thunderFlash=Math.max(0,thunderFlash-dt*2.2);}
-  hemi.intensity=hemiBase+thunderFlash*thunderFlash*(space==='cafe'?1.1:1.6);
-  if(!active)return;sessionT+=dt;
-  nextThunder-=dt;if(nextThunder<=0&&!WORK.on&&!choiceQ&&!reader.visible){nextThunder=rand(420,780);thunder();}
+  hemi.intensity=hemiBase+DAY.hemi+thunderFlash*thunderFlash*(space==='cafe'?1.1:1.6);
+  if(!active)return;sessionT+=dt;talkTick();
+  nextThunder-=dt;if(nextThunder<=0&&WEATHER.k>.9&&!WORK.on&&!choiceQ&&!reader.visible){nextThunder=rand(420,780);thunder();}
   if(!WORK.on&&!invitedThisVisit&&space==='cafe'&&seatIdx===SPACES.cafe.spawn&&loveStageOf('yui')>=3&&sessionT>200&&!choiceQ&&!reader.visible&&Math.random()<dt/60){invitedThisVisit=true;setFocus('yui');showChoice(INVITE_Q);}
 }
-function caption(text,secs){text=text.replace(/\{name\}/g,callName());let expr=null;const mt=text.match(/\{(wink|shy|pout|worry|smile|surprise|yawn|kiss)\}/);if(mt){expr=mt[1];text=text.replace(mt[0],'');}captionText=text;
+// Talk spacing: when one girl starts talking to you, neither girl starts a NEW line for 30 s (a line held back is said later).
+// Replies to something you just did (an order, an answer, the AI chat, a click) and the next sentence of the same speech are not held.
+const TALK={last:-1e9,who:null,act:-1e9,pend:null};
+function playerActed(){TALK.act=sessionT;}
+function talkTick(){if(TALK.pend&&sessionT-TALK.last>=30){const p=TALK.pend;TALK.pend=null;if(sessionT-p.at<75)caption(p.text,p.secs,true);}}
+function caption(text,secs,force){
+  {let who=null;for(const id of CHAR_IDS){if(text.indexOf(CHARS[id].staff[space])===0){who=id;break;}}
+   if(who){const cont=who===TALK.who&&sessionT-TALK.last<12;
+     if(!force&&!choiceQ&&!cont&&sessionT-TALK.act>4&&sessionT-TALK.last<30){TALK.pend={text,secs,at:sessionT};return;}
+     TALK.last=sessionT;TALK.who=who;}}
+  text=text.replace(/\{name\}/g,callName());let expr=null;const mt=text.match(/\{(wink|shy|pout|worry|smile|surprise|yawn|kiss)\}/);if(mt){expr=mt[1];text=text.replace(mt[0],'');}captionText=text;
   {for(const id of CHAR_IDS){const nm=CHARS[id].staff[space];if(text.indexOf(nm)===0){const st=staffOf(id);if(st&&st.talk)st.talk(Math.min(6,(text.length-nm.length)*.09));if(st&&st.express&&expr)st.express(expr);break;}}}
   header.redraw();vrCapText=text;vrCap.redraw();placeVrCap();if(window.__wsCap)window.__wsCap(text);const el=$('caption');el.textContent=text;el.classList.add('show');capT=secs||6;}
 function pickServer(){const y=staffOf('yui'),m=staffOf('miya');const busy=r=>!r||(r.inEvent&&r.inEvent())||(r.isSeated&&r.isSeated());
   if(!busy(y))return 'yui';if(m&&m.vrm&&!busy(m))return 'miya';return 'yui';}
-function order(d){
+function order(d){playerActed();
   setFocus(pickServer());
   const isUsual=usualDrink()===d.id&&loveStage()>=2;
   LOVE.drinks[d.id]=(LOVE.drinks[d.id]||0)+1;const now=Date.now();if(now-LOVE.orderAt>60000){LOVE.orderAt=now;addLove(3);}else saveLove();redrawUI();
@@ -2394,7 +2436,7 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(WSG.ray&&WSG.ray.src==='mouse'&&e.pointerId===WSG.pid){wsRayEnd('mouse');return;}
   if(!ptr||ptr.id!==e.pointerId)return;const moved=Math.hypot(e.clientX-ptr.sx,e.clientY-ptr.sy);ptr=null;
-  if(moved<8){const b=pickAt(e.clientX,e.clientY);if(b&&b.onSelect){audio.chime();b.onSelect();}}
+  if(moved<8){const b=pickAt(e.clientX,e.clientY);if(b&&b.onSelect){playerActed();audio.chime();b.onSelect();}}
 });
 canvas.addEventListener('pointercancel',()=>{ptr=null;});
 addEventListener('keydown',e=>{if(!active)return;if(e.code==='KeyM'&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))){toggleMenu();return;}if(e.code==='KeyC'&&WORK.on){wsRecenter();return;}const k=.08;if(e.code==='ArrowLeft')yaw+=k;if(e.code==='ArrowRight')yaw-=k;if(e.code==='ArrowUp')pitch=clamp(pitch+k,-1.2,1.2);if(e.code==='ArrowDown')pitch=clamp(pitch-k,-1.2,1.2);});
@@ -2409,7 +2451,7 @@ const controllers=[0,1].map(i=>{
   const body=new THREE.Mesh(new THREE.BoxGeometry(.035,.03,.11),new THREE.MeshStandardMaterial({color:0x2a2834,metalness:.5,roughness:.4}));body.position.z=.03;c.add(body);
   c.userData={line,dot,hover:null,body};c.addEventListener('connected',e=>{c.userData.isHand=!!(e.data&&e.data.hand);});
   c.addEventListener('selectend',()=>{c.userData.sel=false;wsRayEnd(c);});c.addEventListener('selectstart',()=>{c.userData.sel=true;});
-  c.addEventListener('selectstart',()=>{if(WORK.calib&&!c.userData.hover){wsCalibAt(c);return;}if(wsRayStart(c))return;const b=c.userData.hover;if(b&&b.onSelect){audio.chime();b.onSelect();}});
+  c.addEventListener('selectstart',()=>{if(WORK.calib&&!c.userData.hover){wsCalibAt(c);return;}if(wsRayStart(c))return;const b=c.userData.hover;if(b&&b.onSelect){playerActed();audio.chime();b.onSelect();}});
   return c;
 });
 function updateVRPointers(){
@@ -2684,12 +2726,11 @@ function tick(){
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
     const ty=Math.atan2(-d.x,-d.z)-SPACES[space].seats[seatIdx].yaw,tp=Math.atan2(d.y,Math.hypot(d.x,d.z)),kk=Math.min(1,dt*3)*KISSCAM.k;
     yaw+=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw))*kk;pitch+=(clamp(tp,-1.2,1.2)-pitch)*kk;}
-  const rp=rainPos;
-  {const street=space==='cafe';for(let i=0;i<RAIN;i++){const k=i*6,v=rainSpd[i]*dt;rp[k+1]-=v;rp[k+4]-=v;if(rp[k+1]<0){
+  const rp=rainPos;weatherTick(dt);dayTick(dt);
+  if(rain.visible){const street=space==='cafe'&&WEATHER.k>.35;for(let i=0;i<RAIN;i++){const k=i*6,v=rainSpd[i]*dt;rp[k+1]-=v;rp[k+4]-=v;if(rp[k+1]<0){
     if(street&&(i&3)===0){const wx=rain.position.x+rp[k]*rain.scale.x;if(wx<7.9)spawnSplash(wx,rain.position.z+rp[k+2]);}
-    rp[k+1]+=32;rp[k+4]+=32;holeFix(i);}}}
+    rp[k+1]+=32;rp[k+4]+=32;holeFix(i);}}rainGeo.attributes.position.needsUpdate=true;}
   updateSplashes(dt);
-  rainGeo.attributes.position.needsUpdate=true;
   for(const c of cars){c.g.position.z+=c.dir*c.speed*dt;if(c.g.position.z>140)c.g.position.z=-140;if(c.g.position.z<-140)c.g.position.z=140;}
   updatePeds(dt);
   for(const s of signs)if(s.flicker)s.mat.opacity=Math.random()<.03?.2:1;
@@ -2709,7 +2750,7 @@ function tick(){
     if(c<4){k=c/4;txt='吸って…';}else if(c<6){k=1;txt='止めて';}else{k=1-(c-6)/6;txt='吐いて…';}
     const e=.5-.5*Math.cos(k*Math.PI);orbCore.scale.setScalar(1+e*1.6);orbGlow.scale.setScalar(.6+e*1.4);setBreathCap(txt);
     if(breathT>60){breathOn=false;breathOrb.visible=false;caption('おつかれさまでした。少し、軽くなりましたか？');redrawUI();}}
-  if(thunderFlash>0){scene.fog.color.setRGB(.08+thunderFlash*.5,.04+thunderFlash*.5,.14+thunderFlash*.6);scene.background.copy(scene.fog.color);}else{scene.fog.color.setHex(0x150a24);scene.background.setHex(0x150a24);}
+  if(thunderFlash>0){scene.fog.color.setRGB(.08+thunderFlash*.5,.04+thunderFlash*.5,.14+thunderFlash*.6);scene.background.copy(scene.fog.color);}else{scene.fog.color.copy(DAY.sky);scene.background.copy(DAY.sky);}
   if(active){
     if(!xr){rig.rotation.y=SPACES[space].seats[seatIdx].yaw+yaw;camera.rotation.set(pitch,0,0);}
     else updateVRPointers();
@@ -2879,7 +2920,7 @@ const STREAK_TEX=(()=>{const W=256,H=256,c=cvs(W,H),g=c.getContext('2d'),img=g.c
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x/W*P,k=Math.floor(u),fx=u-k,s=fx*fx*(3-2*fx),a=col[k%P]*(1-s)+col[(k+1)%P]*s,l=len[k%P]*(1-s)+len[(k+1)%P]*s;
     const vy=y/H,fade=Math.max(0,1-Math.abs(vy-.5)/(.15+.35*l));const v=Math.pow(Math.max(0,a-.45)/.55,1.6)*fade;const i=(y*W+x)*4;d[i]=d[i+1]=d[i+2]=v*255;d[i+3]=255;}
   g.putImageData(img,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;})();
-const GRIME_U={tGrime:{value:GRIME_TEX},tStreak:{value:STREAK_TEX},uGrime:{value:1}};
+const GRIME_U={tGrime:{value:GRIME_TEX},tStreak:{value:STREAK_TEX},uGrime:{value:1},uDayAmb:{value:new THREE.Color(0,0,0)}};
 function grimeMaterial(m){
   if(!m||!m.isMeshStandardMaterial||m.transparent||m.userData.grime)return;m.userData.grime=true;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GRIME_U);
@@ -2889,7 +2930,11 @@ function grimeMaterial(m){
         gwp=instanceMatrix*gwp;gnn=mat3(instanceMatrix)*gnn;
       #endif
       gwp=modelMatrix*gwp;vGW=gwp.xyz;vGN=mat3(modelMatrix)*gnn;`);
-    sh.fragmentShader='varying vec3 vGW;varying vec3 vGN;uniform sampler2D tGrime;uniform sampler2D tStreak;uniform float uGrime;\n'+sh.fragmentShader
+    sh.fragmentShader='varying vec3 vGW;varying vec3 vGN;uniform sampler2D tGrime;uniform sampler2D tStreak;uniform float uGrime;uniform vec3 uDayAmb;\n'+sh.fragmentShader
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      { // daylight on everything outdoors (the street, the buildings, the open-air terrace); the café interior is lit through its window instead
+        float gOut=vGW.y>26.0?.75:((vGW.x<7.9||vGW.z>12.15||vGW.z<2.2||vGW.y>4.6)?1.0:0.0);
+        totalEmissiveRadiance+=diffuseColor.rgb*uDayAmb*gOut*(.55+.45*clamp(vGN.y*.5+.5,0.,1.));}`)
       .replace('#include <map_fragment>',`#include <map_fragment>
       vec3 gN=normalize(vGN),aN=abs(gN);vec2 gP=aN.y>aN.x&&aN.y>aN.z?vGW.xz:(aN.x>aN.z?vGW.zy:vGW.xy);
       vec4 g1=texture2D(tGrime,gP*.55),g2=texture2D(tGrime,gP*2.4+vec2(.37,.11));
@@ -2902,7 +2947,7 @@ function grimeMaterial(m){
       diffuseColor.rgb*=mix(1.0,gMul,uGrime);
       float gRough=((g2.g-.5)*.25+(g1.b-.18)*.25)*uGrime;`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n      roughnessFactor=clamp(roughnessFactor+gRough,.04,1.0);');};
-  m.customProgramCacheKey=()=>'grime1';m.needsUpdate=true;}
+  m.customProgramCacheKey=()=>'grime2';m.needsUpdate=true;}
 function applyGrime(root){root.traverse(o=>{if(!o.isMesh||o.userData.isOutline||o.userData.bottle)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(grimeMaterial);});}
 
 /* ---------- realism pass 2 (desktop only): bloom, local contrast, grade, vignette, grain ---------- */
@@ -3326,7 +3371,7 @@ function aiParse(txt){let m=String(txt||'').replace(/```json|```/g,'').match(/\{
   const line=String(txt||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim().split('\n').filter(Boolean).pop()||'';return {line,expr:'none',love:0};}
 function aiSpeak(text){if(!AI.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=1.05;u.pitch=FOCUS==='miya'?1.35:1.2;
   const v=speechSynthesis.getVoices().filter(v=>/ja/i.test(v.lang));const fem=v.find(x=>/female|女性|kyoko|haruka|nanami|mizuki|sayaka/i.test(x.name));if(fem||v[0])u.voice=fem||v[0];speechSynthesis.speak(u);}catch(e){}}
-async function aiAsk(said){
+async function aiAsk(said){playerActed();
   if(!said||!said.trim())return;if(!AI.key||!AI.model){caption('（会話AIの設定がまだです。最初の画面の「AIとの会話」でAPIキーとモデルを設定してください）',6);return;}
   const pc=presentChars();const id=pc.includes(FOCUS)?FOCUS:(pc[0]||'yui');setFocus(id);const st=staffOf(id);
   const hist=aiHist(id);AI_STATE.busy=true;aiHud('考え中…');if(st&&st.express)st.express('worry');
@@ -3433,6 +3478,15 @@ const ARM_POSES={
 const BLUSH_TEX=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,0,64,64,64); // soft round blush: smooth falloff, no hard edge
   [[0,.62],[.25,.52],[.45,.36],[.62,.2],[.78,.08],[.9,.025],[1,0]].forEach(([t,a])=>gr.addColorStop(t,`rgba(255,${Math.round(96+t*30)},${Math.round(122+t*20)},${a})`));
   g.fillStyle=gr;g.fillRect(0,0,128,128);});
+// a folded cotton bar towel (two blue stripes, soft rounded edges, slight sag) for wiping and polishing
+const TOWEL_MAT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#ece8df';g.fillRect(0,0,128,128);
+  for(let y=0;y<128;y+=2){g.fillStyle=`rgba(0,0,0,${.03+Math.random()*.03})`;g.fillRect(0,y,128,1);}for(let x=0;x<128;x+=2){g.fillStyle=`rgba(255,255,255,${.04+Math.random()*.04})`;g.fillRect(x,0,1,128);}
+  for(const y of [14,22]){g.fillStyle='rgba(58,84,140,.85)';g.fillRect(0,y,128,4);}for(let i=0;i<500;i++){g.fillStyle=`rgba(120,110,95,${Math.random()*.05})`;g.fillRect(Math.random()*128,Math.random()*128,1,1);}
+  const t=new THREE.CanvasTexture(c);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.0012,roughness:1,metalness:0});})();
+const TOWEL_GEO=(()=>{const g=new THREE.BoxGeometry(.13,.016,.1,10,2,8),p=g.attributes.position,v=new V3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const ex=Math.abs(v.x)/.065,ez=Math.abs(v.z)/.05,e=Math.max(ex,ez);
+    v.y*=1-.45*Math.pow(e,6);v.y-=.006*Math.pow(ex,3)+.004*Math.pow(ez,3);v.y+=.0015*Math.sin(v.x*90)*Math.cos(v.z*70);p.setXYZ(i,v.x,v.y,v.z);}
+  g.computeVertexNormals();return g;})();
 function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const B=THREE_VRM.VRMSchema.HumanoidBoneName,E=THREE_VRM.VRMSchema.BlendShapePresetName,P=(charId==='miya'?STAFF_PLAN_M:STAFF_PLAN)[sp],SC=1.03,SD=charId==='miya'?.08:.12;
   const g=new THREE.Group();g.position.copy(P.home);let bodyYaw=P.yaw;g.rotation.y=bodyYaw;
@@ -3444,7 +3498,23 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const lUA=bone('LeftUpperArm'),rUA=bone('RightUpperArm'),lLA=bone('LeftLowerArm'),rLA=bone('RightLowerArm'),lH=bone('LeftHand'),rH=bone('RightHand'),
         head=bone('Head'),neck=bone('Neck'),chest=bone('Chest')||bone('Spine'),spine=bone('Spine'),hips=bone('Hips'),
         lUL=bone('LeftUpperLeg'),rUL=bone('RightUpperLeg'),lLL=bone('LeftLowerLeg'),rLL=bone('RightLowerLeg'),lF=bone('LeftFoot'),rF=bone('RightFoot');
-  const fingers=['Index','Middle','Ring','Little','Thumb'].flatMap(f=>['Left','Right'].flatMap(sd=>['Proximal','Intermediate','Distal'].map(k=>({n:bone(sd+f+k),s:sd==='Left'?1:-1,th:f==='Thumb'})))).filter(x=>x.n);
+  // palm frame from the real finger bones (centre of the palm, finger direction, across the knuckles, palm normal)
+  const PALM={left:{H:lH,m:bone('LeftMiddleProximal'),i:bone('LeftIndexProximal'),l:bone('LeftLittleProximal')},right:{H:rH,m:bone('RightMiddleProximal'),i:bone('RightIndexProximal'),l:bone('RightLittleProximal')}};
+  const _pa=new V3(),_pb=new V3(),_pc2=new V3();
+  function palm(sd,out){const Pm=PALM[sd];if(!Pm.H||!Pm.m||!Pm.i||!Pm.l)return null;Pm.H.getWorldPosition(_pa);Pm.m.getWorldPosition(_pb);
+    out.c=out.c||new V3();out.f=out.f||new V3();out.a=out.a||new V3();out.n=out.n||new V3();
+    out.c.copy(_pa).lerp(_pb,.6);out.f.copy(_pb).sub(_pa).normalize();Pm.i.getWorldPosition(_pc2);out.a.copy(_pc2);Pm.l.getWorldPosition(_pc2);out.a.sub(_pc2);out.a.addScaledVector(out.f,-out.a.dot(out.f)).normalize();
+    out.n.crossVectors(out.f,out.a).multiplyScalar(Pm.sg||1);return out;}
+  for(const sd of ['left','right']){g.updateMatrixWorld(true);PALM[sd].sg=sd==='left'?-1:1;const fr=palm(sd,{});if(fr){ // anatomy: palm = (wrist->fingers) x (little->index), flipped for the left hand; does not depend on the pose at load time
+      const gq=g.getWorldQuaternion(new THREE.Quaternion()).invert();PALM[sd].q0=gq.clone().multiply(PALM[sd].H.getWorldQuaternion(new THREE.Quaternion()));
+      const f2=palm(sd,{});PALM[sd].f0=f2.f.clone().applyQuaternion(gq);PALM[sd].n0=f2.n.clone().applyQuaternion(gq);}}
+  // turn a hand (world) so its fingers point along fW and its palm faces pW
+  const _hq=new THREE.Quaternion(),_hm1=new THREE.Matrix4(),_hm2=new THREE.Matrix4();
+  function aimHand(sd,fW,pW){const Pm=PALM[sd];if(!Pm.q0)return;const gq=g.getWorldQuaternion(new THREE.Quaternion()),gi=gq.clone().invert();
+    const f=fW.clone().applyQuaternion(gi).normalize(),n=pW.clone().applyQuaternion(gi);n.addScaledVector(f,-n.dot(f)).normalize();
+    _hm1.makeBasis(f,n,new V3().crossVectors(f,n));const f0=Pm.f0,n0=Pm.n0.clone().addScaledVector(Pm.f0,-Pm.n0.dot(Pm.f0)).normalize();_hm2.makeBasis(f0,n0,new V3().crossVectors(f0,n0)).invert();
+    _hq.setFromRotationMatrix(_hm1.multiply(_hm2));const wq=gq.clone().multiply(_hq).multiply(Pm.q0);const pq=Pm.H.parent.getWorldQuaternion(new THREE.Quaternion()).invert();Pm.H.quaternion.copy(pq.multiply(wq));Pm.H.updateMatrixWorld(true);}
+  const fingers=['Index','Middle','Ring','Little','Thumb'].flatMap(f=>['Left','Right'].flatMap(sd=>['Proximal','Intermediate','Distal'].map(k=>({n:bone(sd+f+k),s:sd==='Left'?1:-1,th:f==='Thumb',seg:k})))).filter(x=>x.n);
   // bone lengths (world metres) for the two-bone IK
   g.updateMatrixWorld(true);const pa=new V3(),pb=new V3();
   const len=(a,b)=>{a.getWorldPosition(pa);b.getWorldPosition(pb);return pa.distanceTo(pb);};
@@ -3463,7 +3533,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
        const d=new THREE.Mesh(new THREE.PlaneGeometry(.042*SC,.042*SC),blushMat);d.position.copy(at).addScaledVector(nrm,.0015);d.lookAt(at.clone().add(nrm));d.renderOrder=5;scene.add(d);head.attach(d);d.userData.base=d.position.clone();d.userData.sc=d.scale.clone();d.userData.dir=head.worldToLocal(at.clone().addScaledVector(out,.01)).sub(head.worldToLocal(at.clone()));d.userData.up=head.worldToLocal(at.clone().setY(at.y+.01)).sub(head.worldToLocal(at.clone()));blushes.push(d);}}}
   let blushK=0;
   // props held in the hands (hand-bone frame: left hand points -x, right hand +x, palm -y)
-  const cloth=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0xefe9df,roughness:.95}));cloth.scale.set(.045,.018,.04);cloth.position.set(-.07,-.03,0);if(lH)lH.add(cloth);cloth.visible=false;
+  const cloth=new THREE.Mesh(TOWEL_GEO,TOWEL_MAT);cloth.userData.noBatch=true;scene.add(cloth);cloth.visible=false; // folded bar towel, placed against her palm every frame
   const hGlass=tumbler();hGlass.scale.setScalar(.9);scene.add(hGlass);hGlass.visible=false;
   const hShaker=shaker();hShaker.scale.setScalar(.85);hShaker.position.set(.06,-.07,.11);hShaker.rotation.x=-Math.PI/2;if(rH)rH.add(hShaker);hShaker.visible=false;
   const holdM=new THREE.MeshStandardMaterial({color:0xf6f3ee,roughness:.4});
@@ -3483,13 +3553,18 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   let smileAge=9;const smile=()=>{if(exprKind==='pout'&&exprAge<exprDur)return;smileAge=0;};
   let exprKind=null,exprAge=9,exprDur=0;
   let queue=[],act=null,walking=0,walkPh=0,walkW=0,sitK=0,serveT=0,talkT=0,lookViewerT=0,lookAtPt=null,staying=false,workKind=null,workK=0,inBack=false;
-  let blinkT=2,blink=0,nextWander=rand(5,10),nextVisit=rand(60,90),nextBack=rand(90,160);
+  let blinkT=2,blink=0,nextWander=rand(5,10),nextVisit=charId==='miya'?rand(420,600):rand(150,300),nextBack=rand(90,160);
   let standPose='counter',sitPose='table',poseT=rand(10,20),leanK=0;
   let gazeMode='viewer',gazeT=rand(4,7);const gazePt=new V3(),eyePt=new V3(0,1.5,0).add(P.home),headPt=eyePt.clone();
   const curL=new V3(.16,.985,.29),curR=new V3(-.16,.985,.29),curPL=new V3(),curPR=new V3();let curLean=-.05;
   const tmp=new V3(),tmp2=new V3(),inv=new THREE.Matrix4(),fwd=new V3(),qa=new THREE.Quaternion(),qp=new THREE.Quaternion(),qi=new THREE.Quaternion(),va=new V3(),vb=new V3(),vs=new V3(),ve=new V3(),vd=new V3(),vpole=new V3();
   const atHome=()=>g.position.distanceTo(P.home)<.05&&Math.abs(wrap(bodyYaw-P.yaw))<.08;
-  const plan=list=>{queue=list;act=null;};
+  const CLOTH_KINDS=new Set(['wipe','wipelow','polish','wall']);
+  const clothFetch=k=>[{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._fetch=k;}},{t:'work',kind:'fetch',d:1.7},{t:'do',f:()=>{o._fetch=null;o._cloth=k==='cloth';}}];
+  function clothWrap(list){let last=-1;list.forEach((s2,i)=>{if(s2.t==='work'&&CLOTH_KINDS.has(s2.kind))last=i;});
+    if(last<0)return o._cloth?[...clothFetch('clothBack'),...list]:list; // still holding it: put it away first
+    return [...(o._cloth?[]:clothFetch('cloth')),...list.slice(0,last+1),...clothFetch('clothBack'),...list.slice(last+1)];}
+  const plan=list=>{queue=clothWrap(list);act=null;};
   const say=i=>({t:'do',f:()=>rcap(CHARS[o.char].staff[sp]+'「'+(setFocus(o.char),TX()).LOVE_VISIT[loveStageOf(o.char)][i]+'」',5)});
   function pickPOI(){if(Math.random()<.25){fwd.set(Math.sin(bodyYaw),0,Math.cos(bodyYaw));return g.position.clone().addScaledVector(fwd,.45).setY(g.position.y+.75);}const q=pick(P.poi);return new V3(q[0],q[1],q[2]);}
   function newGaze(mode){if(mode!==gazeMode&&Math.random()<.4)blink=.15;gazeMode=mode;
@@ -3514,9 +3589,9 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     talk(sec){talkT=Math.max(talkT,sec);},
     express(k){if(k==='smile'){smile();return;}exprKind=k;exprAge=0;exprDur=k==='wink'?1.6:k==='worry'?3.4:k==='yawn'?2.6:k==='surprise'?1.8:k==='pout'?20:k==='kiss'?3.6:2.8;if(k==='surprise')lookViewerT=0;if(k==='worry'||k==='wink')lookViewerT=Math.max(lookViewerT,k==='worry'?3:1.6);},
     setPose(p){if(p==='table'||p==='lap'||p==='lean')sitPose=p;else standPose=p;poseT=rand(12,26);},
-    resetHome(){o._carry=null;o._fetch=null;if(mCup)mCup.visible=false;o._visiting=false;o._touring=false;queue=[];act=null;walking=0;sitK=0;lapK=0;kissK=0;o._kiss=null;workKind=null;workK=0;inBack=false;pourLiq=null;stream.visible=false;g.position.copy(P.home);bodyYaw=P.yaw;g.rotation.y=bodyYaw;nextWander=rand(18,30);nextVisit=rand(60,90);nextBack=rand(90,160);},
+    resetHome(){o._carry=null;o._fetch=null;o._cloth=false;if(mCup)mCup.visible=false;o._visiting=false;o._touring=false;queue=[];act=null;walking=0;sitK=0;lapK=0;kissK=0;o._kiss=null;workKind=null;workK=0;inBack=false;pourLiq=null;stream.visible=false;g.position.copy(P.home);bodyYaw=P.yaw;g.rotation.y=bodyYaw;nextWander=rand(18,30);nextVisit=rand(60,90);nextBack=rand(90,160);},
     wander(){const off=(Math.random()<.5?-1:1)*rand(Math.min(1.1,P.range*.5),P.range),pt=P.home.clone().addScaledVector(P.axis,off),by=P.yaw+Math.PI;
-      plan([{t:'walk',to:pt},{t:'turn',yaw:by},{t:'pose',p:pick(['down','front'])},{t:'wait',d:rand(1.5,3),look:pt.clone().add(new V3(Math.sin(by),0,Math.cos(by)).multiplyScalar(1.2)).setY(P.home.y+1.6+Math.random()*.6)},
+      plan([{t:'walk',to:pt},{t:'turn',yaw:by},{t:'pose',p:'down'},{t:'wait',d:rand(1.5,3),look:pt.clone().add(new V3(Math.sin(by),0,Math.cos(by)).multiplyScalar(1.2)).setY(P.home.y+1.6+Math.random()*.6)},
         {t:'turn',yaw:P.yaw},{t:'wait',d:rand(1,2.5)},{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw}]);},
     prepare(id,done,seatI){if(sitK>0)return false;
       const H=P.home,Y0=H.y,F=P.yaw,B2=P.yaw+Math.PI,at=(x,z)=>new V3(sp==='cafe'?RX(x)+STAFF_DX_CAFE:RXB(x),Y0,sp==='cafe'?RZ(z):RZB(z)+STAFF_DZ_BAR),walk=v=>({t:'walk',to:v}),turn=y=>({t:'turn',yaw:y}),wk=(k,d,liq)=>({t:'work',kind:k,d,liq}),doF=f=>({t:'do',f});
@@ -3585,7 +3660,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       for(let k=0;k<10;k++){const v=rand(P.lane[0],P.lane[1]);if(Math.abs(v-yc)>.45&&Math.abs(v-g.position[ax])>.5){c=v;break;}}
       if(c==null){plan([{t:'wait',d:rand(2,4)}]);return;}
       const to=P.home.clone();to[ax]=c;const r2=Math.random(),by=P.yaw+Math.PI;
-      const stay=r2<.45?[{t:'work',kind:pick(['wipe','polish']),d:rand(5,9)}]:r2<.75?[{t:'turn',yaw:by},{t:'pose',p:pick(['down','front'])},{t:'wait',d:rand(2,4),look:to.clone().add(new V3(Math.sin(by),0,Math.cos(by)).multiplyScalar(1.2)).setY(P.home.y+1.7)},{t:'turn',yaw:P.yaw}]:[{t:'wait',d:rand(3,7)}];
+      const stay=r2<.45?[{t:'work',kind:pick(['wipe','polish']),d:rand(5,9)}]:r2<.75?[{t:'turn',yaw:by},{t:'pose',p:'down'},{t:'wait',d:rand(2,4),look:to.clone().add(new V3(Math.sin(by),0,Math.cos(by)).multiplyScalar(1.2)).setY(P.home.y+1.7)},{t:'turn',yaw:P.yaw}]:[{t:'wait',d:rand(3,7)}];
       plan([{t:'walk',to},{t:'turn',yaw:P.yaw},...stay]);},
     tour(){const mx=sp==='cafe'?RX:RXB,mz=sp==='cafe'?RZ:RZB,Y0=P.home.y,steps=[];let list=TOUR[sp].slice();if(Math.random()<.5&&sp==='bar')list=list.reverse();
       for(const it of list){if(Array.isArray(it)){steps.push({t:'walk',to:new V3(mx(it[0]),Y0,mz(it[1]))});continue;}
@@ -3617,7 +3692,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         if(atHome()||(o.char==='miya'&&!walking)){nextWander-=dt;nextVisit-=dt;nextBack-=dt;
           const playerHere=space===sp&&seatIdx===P.playerSeat&&!breathOn;
           if(!WORK.on&&o.char==='yui'&&loveStageOf(o.char)>=5&&playerHere&&!lapDone&&!robots.some(r=>r&&r!==o&&r.space===sp&&r._visiting)&&sessionT>150&&!choiceQ&&Math.random()<dt/90){lapDone=true;setFocus('yui');showChoice(LAP_Q);}
-          if(nextVisit<=0&&playerHere&&!WORK.on&&!robots.some(r=>r&&r!==o&&r.space===sp&&r._visiting)){o.visit();const st=loveStageOf(o.char);nextVisit=[0,rand(300,420),rand(200,300),rand(150,240),rand(110,180),rand(80,140)][st];nextWander=rand(25,40);}
+          if(nextVisit<=0&&playerHere&&!WORK.on&&sessionT-VISIT.last>240&&!robots.some(r=>r&&r!==o&&r.space===sp&&r._visiting)){o.visit();VISIT.last=sessionT;nextVisit=rand(540,660);nextWander=rand(25,40);} // about once every 10 minutes each
           else if(nextVisit<=0)nextVisit=rand(15,25);
           else if(nextBack<=0){o.backroom();nextBack=rand(120,220);nextWander=rand(25,40);}
           else if(nextWander<=0){const r=Math.random(),otherTour=robots.some(q=>q&&q!==o&&q.space===sp&&q._touring),canTour=!otherTour&&!(seatIdx!==P.playerSeat&&false);
@@ -3679,8 +3754,8 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       poseT-=dt;
       if(poseT<=0){poseT=rand(12,26);
         if(sitK>.5){const r=Math.random();sitPose=r<.4?'table':r<.75?'lap':'lean';poseT=rand(15,30);if(sitPose==='lean')newGaze('viewer');}
-        else if(atHome())standPose=pick(['counter','counter','down','front']);
-        else standPose=pick(['down','front']);}
+        else if(atHome())standPose=pick(['counter','counter','down']);
+        else standPose='down';}
       if(!atHome()&&standPose==='counter'&&!workKind&&sitK===0&&walking<1)standPose='down';
       // ---- gaze (eyes lead, head follows)
       if(o._kiss!=null){o._kiss+=dt;const e=o._kiss,F=o._kf;kissK=e<1.6?e/1.6:e<4.4?1:Math.max(0,1-(e-4.4)/1.2);lookViewerT=Math.max(lookViewerT,.5);
@@ -3734,8 +3809,8 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       let poleKind=poseDef.pole;
       let poleR=null;
       if(sitK>.5&&(sitPose==='table'||sitPose==='lean')){ // real counter-top points in front of her seat
-        const f=fwd,lw=new V3(f.z,0,-f.x),base=new V3(P.seat.x,P.home.y+.975,P.seat.z);
-        toLocal(base.clone().addScaledVector(f,.33).addScaledVector(lw,.14),dL);toLocal(base.clone().addScaledVector(f,.31).addScaledVector(lw,-.12),dR);poleKind='seatTable';
+        const f=fwd,lw=new V3(f.z,0,-f.x),base=new V3(P.seat.x,P.home.y+1.0,P.seat.z);
+        toLocal(base.clone().addScaledVector(f,.4).addScaledVector(lw,.14),dL);toLocal(base.clone().addScaledVector(f,.38).addScaledVector(lw,-.12),dR);poleKind='seatTable';
         if(leanK>.01){ // lean on the counter: left forearm across the top, right hand under the chin
           const lean=new V3();toLocal(base.clone().addScaledVector(f,.4).addScaledVector(lw,.02),lean);dL.lerp(lean,leanK);
           if(head){head.getWorldPosition(va);va.y-=.07;va.addScaledVector(f,.07);va.addScaledVector(lw,-.02);toLocal(va,vb);dR.lerp(vb,leanK);}
@@ -3785,16 +3860,39 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       const relax=standPose==='down'&&sitK<.5&&!workKind;
       if(lH)lH.rotation.set(0,relax?.2:0,relax?.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?-.35:.12));
       if(rH)rH.rotation.set(-leanK*.9,relax?-.2:0,relax?-.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?.35:-.12));
-      const curl=(poseDef===ARM_POSES.front||poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.2;
-      for(const f of fingers){if(f.th)f.n.rotation.set(0,f.s*-.25,0);else f.n.rotation.z=f.s*curl;}
-      cloth.visible=(workKind==='wipe'||workKind==='wipelow'||workKind==='polish'||workKind==='wall')&&workK>.3;hGlass.visible=workKind==='polish'&&workK>.3;hShaker.visible=workKind==='shake'&&workK>.3;
+      const wkOn0=workK>.3,prog0=clamp((o._we||0)/(o._wd||1),0,1),cloJob=CLOTH_KINDS.has(workKind)&&wkOn0;
+      cloth.visible=!!o._cloth||cloJob||(workKind==='fetch'&&((o._fetch==='cloth'&&prog0>.5)||(o._fetch==='clothBack'&&prog0<.5)));
+      hGlass.visible=workKind==='polish'&&workK>.3;hShaker.visible=workKind==='shake'&&workK>.3;
+      const seatedHands=sitK>.5&&(sitPose==='table'||sitPose==='lean')&&lapK<.01;
+      if(seatedHands){ // seated beside you: loose fists, backs of the hands up, resting on the counter top
+        const f2=fwd.clone();for(const [sd,LA0] of [['left',lLA],['right',rLA]]){const Hh=PALM[sd].H;if(!Hh||!LA0)continue;const fa=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3()));fa.y=0;if(fa.lengthSq()<1e-6)fa.copy(f2);
+          if(!(sd==='left'&&leanK>.5&&false))aimHand(sd,fa.normalize().addScaledVector(f2,.3).normalize().setY(-.03),new V3(0,-1,0));}}
+      const holdL=(o._carry==='cup'||o._carry==='glass'||(workKind==='milk'&&wkOn0)||(workKind==='pour'&&wkOn0)),holdR=hGlass.visible||hShaker.visible||(wkOn0&&(workKind==='milk'||workKind==='kettle'||workKind==='pour'||(workKind==='reach'&&prog0>.5)));
+      const clothFlat=cloJob&&workKind!=='polish';
+      { // holding a cup or glass: turn the wrist so the palm faces the cup from the side (fingers wrap around it, thumb on the other side)
+        const lwv=new V3(fwd.z,0,-fwd.x);
+        const side=(sd,LA0,pal)=>{const Hh=PALM[sd].H;if(!Hh||!LA0)return;const fa=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3()));fa.y=0;if(fa.lengthSq()<1e-6)fa.copy(fwd);fa.normalize().addScaledVector(fwd,.5).normalize();aimHand(sd,fa,pal);};
+        if(holdL&&!seatedHands)side('left',lLA,lwv.clone().negate().setY(-.15));
+        if(hGlass.visible&&!seatedHands)side('right',rLA,lwv.clone().setY(-.15));}
+      const curlL=seatedHands?.8:holdL?1.0:cloth.visible?(clothFlat?.12:.55):(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.2;
+      const curlR=seatedHands?.8:holdR?1.0:(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.2;
+      for(const f of fingers){const c=f.s>0?curlL:curlR;
+        if(f.th){ // thumb folds across the index finger (measured: proximal (-1.2, ±0.9, ∓0.3), the outer joints 60 % of that); half-way when holding a cup
+          const t=c>.9?1:c>.5?.55:.18,k=f.seg==='Proximal'?1:.6;f.n.rotation.set(-1.2*t*k,f.s*.9*t*k,-f.s*.3*t*k);}
+        else f.n.rotation.z=-f.s*c*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion is -z on the left hand, +z on the right (was bending the fingers backwards)
       const wkOn=workK>.3,prog=clamp((o._we||0)/(o._wd||1),0,1);
       hPitcher.visible=wkOn&&workKind==='milk';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&(workKind==='pour'||(workKind==='reach'&&prog>.5));
       const fetchShow=workKind==='fetch'&&prog>.5?o._fetch:null;
       lCup.visible=(wkOn&&workKind==='milk')||o._carry==='cup'||fetchShow==='cup';lGlass.visible=(wkOn&&workKind==='pour')||o._carry==='glass'||fetchShow==='glass';
-      {const gripUp=(m,H,side,r,h)=>{if(!m.visible||!H)return;H.updateWorldMatrix(true,false);const hp=H.getWorldPosition(new V3()),fd=new V3(side,0,0).transformDirection(H.matrixWorld),pn=new V3(0,-1,0).transformDirection(H.matrixWorld);
-          const ph=new V3(pn.x,0,pn.z);if(ph.length()<.25)ph.copy(fwd);else ph.normalize();m.position.copy(hp).addScaledVector(fd,.05).addScaledVector(ph,r+.024);m.position.y-=h*.45;m.quaternion.setFromAxisAngle(new V3(0,1,0),bodyYaw);};
-        gripUp(lCup,lH,-1,.042,.072);gripUp(lGlass,lH,-1,.032,.09);gripUp(hGlass,rH,1,.032,.09);}
+      { // things in her hands sit against the palm, inside the curled fingers (cups stay upright so nothing spills)
+        g.updateMatrixWorld(true);const fr={},up=new V3(0,1,0);
+        const gripUp=(m,sd,r,h)=>{if(!m.visible||!palm(sd,fr))return;const nh=Math.hypot(fr.n.x,fr.n.z),nv=Math.abs(fr.n.y);
+          const cen=fr.c.clone().addScaledVector(fr.n,r*nh+h*.5*nv+.01).addScaledVector(fr.f,.012);m.position.copy(cen).addScaledVector(up,-h*.5);m.quaternion.setFromAxisAngle(up,bodyYaw);};
+        gripUp(lCup,'left',.042,.072);gripUp(lGlass,'left',.032,.09);gripUp(hGlass,'right',.032,.09);
+        if(cloth.visible&&palm('left',fr)){ // the towel: flat under the palm when wiping, folded over the fingers otherwise
+          const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
+          cloth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));cloth.position.copy(fr.c).addScaledVector(fr.n,clothFlat?.013:.02).addScaledVector(fr.f,clothFlat?.015:.03);
+          cloth.scale.set(1,1,clothFlat?1:.8);}}
       const pourTilt=(workKind==='milk'||workKind==='kettle'||workKind==='pour')?Math.min(1,prog*4)*Math.min(1,(1-prog)*5):0;
       if(rH&&pourTilt>0)rH.rotation.x+=-.9*pourTilt;
       if(pourTilt>.6&&pourLiq!=null&&rH){rH.getWorldPosition(va);va.addScaledVector(fwd,.06);va.y-=.02;const bottom=P.home.y+(workKind==='kettle'?1.0:1.06);
@@ -3849,7 +3947,7 @@ function loadStaff(){
 }
 loadStaff();
 setTimeout(loadPlayer,1500);setTimeout(loadHands,2500);setTimeout(loadPeds,3000);
-drawBillboard(0);setupVR();
+drawBillboard(0);setupVR();dayInit();
 /* ---------- static batching: furniture and walls that never move are merged into a few large draws (needed for Quest) ---------- */
 // The original meshes stay in the scene (moved to a hidden layer) so raycasts, bounding boxes and game code keep working.
 // Every half second each batched object is checked: if it moved, was hidden, removed or recoloured, it leaves its batch and draws itself again.
@@ -3860,7 +3958,7 @@ const SB={items:[],batches:new Map(),dirty:new Set(),canon:new Map(),t:0,state:'
 const SB_SKIP=new Set(['uuid','name','id','version','userData','type','color','_listeners','isMaterial','vertexColors','needsUpdate','_alphaTest']);
 // per-object colour, opacity, emissive and roughness/metalness go into vertex attributes, so they don't split batches
 const SB_MAPPED={envMapIntensity:'envMap',bumpScale:'bumpMap',normalScale:'normalMap',aoMapIntensity:'aoMap',lightMapIntensity:'lightMap',displacementScale:'displacementMap',displacementBias:'displacementMap'};
-function sbSkip(m,p){if(SB_SKIP.has(p)||p==='opacity')return true;if(m.emissive&&(p==='emissive'||p==='emissiveIntensity'))return true;if(m.isMeshStandardMaterial&&(p==='roughness'||p==='metalness'))return true;const mp=SB_MAPPED[p];return !!(mp&&!m[mp]);}
+function sbSkip(m,p){if(SB_SKIP.has(p)||p==='opacity')return true;if(m.userData.dayDim&&p==='emissiveIntensity')return true;if(m.emissive&&!m.userData.dayDim&&(p==='emissive'||p==='emissiveIntensity'))return true;if(m.isMeshStandardMaterial&&(p==='roughness'||p==='metalness'))return true;const mp=SB_MAPPED[p];return !!(mp&&!m[mp]);}
 function sbSig(m){const k=[m.type];for(const p in m){if(sbSkip(m,p))continue;const v=m[p];
   if(v==null||typeof v==='boolean'||typeof v==='number'||typeof v==='string')k.push(p+'='+v);
   else if(v.isColor)k.push(p+'='+v.getHexString());else if(v.isTexture)k.push(p+'='+sbTexKey(v));else if(v.isVector2||v.isVector3)k.push(p+'='+v.toArray().join(','));
@@ -3873,7 +3971,7 @@ function sbTexKey(t){const im=t.image;let id=t.uuid;if(im&&typeof im==='object')
   return [id,t.repeat.x,t.repeat.y,t.offset.x,t.offset.y,t.rotation,t.center.x,t.center.y,t.wrapS,t.wrapT,t.flipY,t.encoding,t.magFilter,t.minFilter,t.anisotropy,t.isVideoTexture?t.uuid:''].join(',');}
 const sbMatOK=m=>m&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.vertexColors&&m.depthTest!==false;
 function sbCanon(m){const s=sbSig(m);if(s==null)return null;let c=SB.canon.get(s);if(c)return c;
-  c=m.clone();c.vertexColors=true;if(c.color)c.color.set(0xffffff);c.opacity=1;const rm=!!m.isMeshStandardMaterial,em=!!m.emissive;c.userData={sbCanon:true,rm,em,graded:m.userData.graded,grime:m.userData.grime};
+  c=m.clone();c.vertexColors=true;if(c.color)c.color.set(0xffffff);c.opacity=1;const rm=!!m.isMeshStandardMaterial,em=!!m.emissive&&!m.userData.dayDim;c.userData={sbCanon:true,rm,em,graded:m.userData.graded,grime:m.userData.grime,dayDim:m.userData.dayDim};if(m.userData.dayDim)DAY.mats.add(c);
   const prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
   c.onBeforeCompile=function(sh,r){prev.call(this,sh,r);if(!rm&&!em)return;
     sh.vertexShader='attribute vec2 sbRM;attribute vec3 sbE;varying vec2 vSbRM;varying vec3 vSbE;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  vSbRM=sbRM;vSbE=sbE;');
@@ -3881,7 +3979,7 @@ function sbCanon(m){const s=sbSig(m);if(s==null)return null;let c=SB.canon.get(s
     if(rm)f=f.replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replace('= roughness;','= vSbRM.x;')).replace('#include <metalnessmap_fragment>',THREE.ShaderChunk.metalnessmap_fragment.replace('= metalness;','= vSbRM.y;'));
     sh.fragmentShader=f;};
   c.customProgramCacheKey=function(){return pk.call(m)+'|sbv'+(rm?1:0)+(em?1:0);};SB.canon.set(s,c);return c;}
-function sbMatState(o){const ms=Array.isArray(o.material)?o.material:[o.material];let s='';for(const m of ms)s+=(m.color?m.color.getHex():0)+'|'+(m.emissive?m.emissive.getHex():0)+'|'+m.emissiveIntensity+'|'+m.opacity+'|'+m.visible+'|'+(m.map?m.map.id:0)+';';
+function sbMatState(o){const ms=Array.isArray(o.material)?o.material:[o.material];let s='';for(const m of ms)s+=(m.color?m.color.getHex():0)+'|'+(m.emissive?m.emissive.getHex():0)+'|'+(m.userData.dayDim?1:m.emissiveIntensity)+'|'+m.opacity+'|'+m.visible+'|'+(m.map?m.map.id:0)+';';
   if(o.isInstancedMesh)s+=o.count+'|'+o.instanceMatrix.version+'|'+(o.instanceColor?o.instanceColor.version:0);return s;}
 function sbWorldVisible(o){for(;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}return false;}
 function sbCandidate(o){if(!o.isMesh||o.isSkinnedMesh||o.userData.isOutline||o.userData.noBatch||o.userData.sbBatch||o.userData.btn||hoverables.includes(o))return false;
@@ -3992,8 +4090,8 @@ function sbTick(){const now=performance.now();
 function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
-const SB_LK=6;
-function sbLights(){const ls=[];scene.children.forEach(o=>{if(o.isPointLight){if(o.userData.sbI==null)o.userData.sbI=o.intensity;ls.push(o);}});
+const SB_LK=5;
+function sbLights(){const ls=[];scene.children.forEach(o=>{if(o.isPointLight&&!o.userData.day){if(o.userData.sbI==null)o.userData.sbI=o.intensity;ls.push(o);}});
   if(!SB.vrLite){for(const l of ls){l.visible=true;l.intensity=l.userData.sbI;}return;}
   const C=SB.level==='bar'?new V3(0,53,34):new V3(12,1.5,6.5);
   const rel=ls.filter(l=>l.position.distanceTo(C)<(l.distance||30)+6).sort((a,b)=>b.userData.sbI*(b.distance||10)-a.userData.sbI*(a.distance||10));
