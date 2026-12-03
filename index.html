@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-02k</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-03a</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -1066,14 +1066,14 @@ const VISIT={last:-1e9}; // the last time a girl came to sit beside you (the two
     const texMat=new THREE.Matrix4(),vcam=new THREE.PerspectiveCamera(),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4();
     const n=new V3(),mp=new V3(),cp=new V3(),view=new V3(),look=new V3(),target=new V3(),rot=new THREE.Matrix4();
     const mat=new THREE.ShaderMaterial({
-      uniforms:{tDiffuse:{value:rt.texture},textureMatrix:{value:texMat}},
+      uniforms:{tDiffuse:{value:rt.texture},textureMatrix:{value:texMat},uReflK:{value:1}},
       transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
       vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;varying vec3 vN;'+
         'void main(){vUv=textureMatrix*vec4(position,1.0);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:'uniform sampler2D tDiffuse;varying vec4 vUv;varying vec3 vW;varying vec3 vN;'+
+      fragmentShader:'uniform sampler2D tDiffuse;uniform float uReflK;varying vec4 vUv;varying vec3 vW;varying vec3 vN;'+
         'void main(){vec3 V=normalize(cameraPosition-vW);float c=clamp(abs(dot(V,vN)),0.0,1.0);float F=0.04+0.96*pow(1.0-c,5.0);'+
         'vec4 uv=vUv;uv.x+=sin(vW.y*9.0+vW.z*2.3)*0.0022*uv.w;uv.y+=sin(vW.z*6.0+vW.y*1.7)*0.0018*uv.w;'+
-        'vec3 r=texture2DProj(tDiffuse,uv).rgb;float k=0.13+F*1.5;gl_FragColor=vec4(r*k*vec3(0.94,0.97,1.0),1.0);}'
+        'vec3 r=texture2DProj(tDiffuse,uv).rgb;float k=(0.13+F*1.5)*uReflK;gl_FragColor=vec4(r*k*vec3(0.94,0.97,1.0),1.0);}'
     });
     const mirror=new THREE.Mesh(new THREE.PlaneGeometry(12,2.4),mat);
     mirror.rotation.y=Math.PI/2;mirror.position.set(8.03,2.1,6);mirror.renderOrder=2;scene.add(mirror);
@@ -2252,6 +2252,7 @@ function dayTick(dt){DAY.t+=dt;if(DAY.t<1)return;DAY.t=0;
   DAY.hemi=(space==='cafe'?.32:.5)*dl*(1-.4*wk);
   GRIME_U.uDayAmb.value.copy(DAY.sky).lerp(new THREE.Color(0xffffff),.35).multiplyScalar(dl*(1-.35*wk)*.85);
   hemi.color.setHex(space==='cafe'?0xffd9b8:0x6a4cff).lerp(new THREE.Color(0xe4ecff),dl*.75);hemi.groundColor.setHex(space==='cafe'?0x2a1a12:0x1a0820).lerp(new THREE.Color(0x4a4640),dl*.6);
+  {const mi=window.__mirror;if(mi&&mi.material.uniforms.uReflK)mi.material.uniforms.uReflK.value=1-.9*dl;}
   for(const m of DAY.mats){if(m.userData.dayBase==null)m.userData.dayBase=m.emissiveIntensity;m.emissiveIntensity=m.userData.dayBase*(1-.85*dl);}
   const inCafe=space==='cafe',wi=inCafe?dl*(1-.45*wk)*(.55+1.1*morn):0;
   const wc=_wlD.clone().lerp(_wlM,morn).lerp(_wlE,warm*.8);
@@ -3480,27 +3481,21 @@ const ARM_POSES={
   down:   {L:[.19,.79,.02], R:[-.19,.79,.02], pole:'side', lean:-.02},
   front:  {L:[.03,.875,.19],R:[-.035,.862,.2],pole:'front',lean:-.03},
   back:   {L:[.035,.89,-.17],R:[-.035,.88,-.17],pole:'back',lean:.03},
-  counter:{L:[.16,.985,.29],R:[-.16,.985,.29],pole:'side',lean:-.07},
+  counter:{L:[.16,.995,.34],R:[-.16,.995,.34],pole:'side',lean:-.07},
   lap:    {L:[.05,.985,.2], R:[-.05,.975,.215],pole:'front',lean:-.03}
 };
 const BLUSH_TEX=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,0,64,64,64); // soft round blush: smooth falloff, no hard edge
   [[0,.62],[.25,.52],[.45,.36],[.62,.2],[.78,.08],[.9,.025],[1,0]].forEach(([t,a])=>gr.addColorStop(t,`rgba(255,${Math.round(96+t*30)},${Math.round(122+t*20)},${a})`));
   g.fillStyle=gr;g.fillRect(0,0,128,128);});
-// a folded cotton bar towel (two blue stripes, soft rounded edges, slight sag) for wiping and polishing
-const TOWEL_MAT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#ece8df';g.fillRect(0,0,128,128);
+// cotton bar towel: an open square (for wiping, lying under the hand) and the same towel gathered in a fist, hanging down
+const TOWEL_MAT2=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#ece8df';g.fillRect(0,0,128,128);
   for(let y=0;y<128;y+=2){g.fillStyle=`rgba(0,0,0,${.03+Math.random()*.03})`;g.fillRect(0,y,128,1);}for(let x=0;x<128;x+=2){g.fillStyle=`rgba(255,255,255,${.04+Math.random()*.04})`;g.fillRect(x,0,1,128);}
-  for(const y of [14,22]){g.fillStyle='rgba(58,84,140,.85)';g.fillRect(0,y,128,4);}for(let i=0;i<500;i++){g.fillStyle=`rgba(120,110,95,${Math.random()*.05})`;g.fillRect(Math.random()*128,Math.random()*128,1,1);}
-  const t=new THREE.CanvasTexture(c);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.0012,roughness:1,metalness:0});})();
-const TOWEL_GEO=(()=>{const g=new THREE.BoxGeometry(.13,.016,.1,10,2,8),p=g.attributes.position,v=new V3();
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const ex=Math.abs(v.x)/.065,ez=Math.abs(v.z)/.05,e=Math.max(ex,ez);
-    v.y*=1-.45*Math.pow(e,6);v.y-=.006*Math.pow(ex,3)+.004*Math.pow(ez,3);v.y+=.0015*Math.sin(v.x*90)*Math.cos(v.z*70);p.setXYZ(i,v.x,v.y,v.z);}
-  g.computeVertexNormals();return g;})();
-const TOWEL_MAT2=TOWEL_MAT.clone();TOWEL_MAT2.side=THREE.DoubleSide;
+  for(const y of [12,20]){g.fillStyle='rgba(58,84,140,.85)';g.fillRect(0,y,128,4);}
+  const t=new THREE.CanvasTexture(c);return new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.18,roughness:1,metalness:0,side:THREE.DoubleSide});})();
 const TOWEL_FLAT=(()=>{const g=new THREE.PlaneGeometry(.22,.22,14,14);g.rotateX(-Math.PI/2);const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.0015*Math.sin(x*70+z*25)+.001*Math.cos(z*90));}g.computeVertexNormals();return g;})();
-const TOWEL_HANG=(()=>{const g=new THREE.PlaneGeometry(.2,.24,12,14);const p=g.attributes.position;g.translate(0,-.12,0);
-  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=clamp(-y/.24,0,1),k=.15+.85*Math.min(1,t*1.6);
-    p.setXYZ(i,x*k+.02*t,y,.012*Math.sin(x*55+t*3)*(1-.4*t)+.02*t*t);}g.computeVertexNormals();return g;})();
+const TOWEL_HANG=(()=>{const g=new THREE.PlaneGeometry(.2,.24,12,14);g.translate(0,-.12,0);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=clamp(-y/.24,0,1),k=.15+.85*Math.min(1,t*1.6);p.setXYZ(i,x*k+.02*t,y,.012*Math.sin(x*55+t*3)*(1-.4*t)+.02*t*t);}g.computeVertexNormals();return g;})();
 function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const B=THREE_VRM.VRMSchema.HumanoidBoneName,E=THREE_VRM.VRMSchema.BlendShapePresetName,P=(charId==='miya'?STAFF_PLAN_M:STAFF_PLAN)[sp],SC=1.03,SD=charId==='miya'?.08:.12;
   const g=new THREE.Group();g.position.copy(P.home);let bodyYaw=P.yaw;g.rotation.y=bodyYaw;
@@ -3512,41 +3507,28 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const lUA=bone('LeftUpperArm'),rUA=bone('RightUpperArm'),lLA=bone('LeftLowerArm'),rLA=bone('RightLowerArm'),lH=bone('LeftHand'),rH=bone('RightHand'),
         head=bone('Head'),neck=bone('Neck'),chest=bone('Chest')||bone('Spine'),spine=bone('Spine'),hips=bone('Hips'),
         lUL=bone('LeftUpperLeg'),rUL=bone('RightUpperLeg'),lLL=bone('LeftLowerLeg'),rLL=bone('RightLowerLeg'),lF=bone('LeftFoot'),rF=bone('RightFoot');
-  // palm frame from the real finger bones (centre of the palm, finger direction, across the knuckles, palm normal)
-  const PALM={left:{H:lH,m:bone('LeftMiddleProximal'),i:bone('LeftIndexProximal'),l:bone('LeftLittleProximal')},right:{H:rH,m:bone('RightMiddleProximal'),i:bone('RightIndexProximal'),l:bone('RightLittleProximal')}};
+  const fingers=['Index','Middle','Ring','Little','Thumb'].flatMap(f=>['Left','Right'].flatMap(sd=>['Proximal','Intermediate','Distal'].map(k=>({n:bone(sd+f+k),s:sd==='Left'?1:-1,th:f==='Thumb',seg:k})))).filter(x=>x.n);
+  // palm frame from the finger bones: c centre of the palm, f wrist->fingers, a little->index knuckle line, n palm normal (side the fingers curl to)
+  const PALM={left:{H:lH,m:bone('LeftMiddleProximal'),i:bone('LeftIndexProximal'),l:bone('LeftLittleProximal'),sg:1},right:{H:rH,m:bone('RightMiddleProximal'),i:bone('RightIndexProximal'),l:bone('RightLittleProximal'),sg:1}};
   const _pa=new V3(),_pb=new V3(),_pc2=new V3();
   function palm(sd,out){const Pm=PALM[sd];if(!Pm.H||!Pm.m||!Pm.i||!Pm.l)return null;Pm.H.getWorldPosition(_pa);Pm.m.getWorldPosition(_pb);
     out.c=out.c||new V3();out.f=out.f||new V3();out.a=out.a||new V3();out.n=out.n||new V3();
     out.c.copy(_pa).lerp(_pb,.6);out.f.copy(_pb).sub(_pa).normalize();Pm.i.getWorldPosition(_pc2);out.a.copy(_pc2);Pm.l.getWorldPosition(_pc2);out.a.sub(_pc2);out.a.addScaledVector(out.f,-out.a.dot(out.f)).normalize();
-    out.n.crossVectors(out.f,out.a).multiplyScalar(Pm.sg||1);return out;}
-  for(const sd of ['left','right']){g.updateMatrixWorld(true);PALM[sd].sg=1;
-    { // which side is the palm? bend the index finger the way fingers bend and see which way its tip moves (no guessing from axes or poses)
-      const L2=sd==='left',segs=['Proximal','Intermediate','Distal'].map(k=>bone((L2?'Left':'Right')+'Index'+k)).filter(Boolean);
-      if(segs.length===3){const tipOf=()=>{g.updateMatrixWorld(true);const a2=segs[2].getWorldPosition(new V3()),b2=segs[1].getWorldPosition(new V3());return a2.add(a2.clone().sub(b2));};
-        const r0=segs.map(b=>b.rotation.z),t0=tipOf();segs.forEach(b=>b.rotation.z=(L2?-1:1)*.9);const t1=tipOf();segs.forEach((b,i)=>b.rotation.z=r0[i]);g.updateMatrixWorld(true);
-        const fr0=palm(sd,{});if(fr0)PALM[sd].sg=t1.sub(t0).dot(fr0.n)>=0?1:-1;}}
-    const fr=palm(sd,{});if(fr){
-      const gq=g.getWorldQuaternion(new THREE.Quaternion()).invert();PALM[sd].q0=gq.clone().multiply(PALM[sd].H.getWorldQuaternion(new THREE.Quaternion()));
-      const f2=palm(sd,{});PALM[sd].f0=f2.f.clone().applyQuaternion(gq);PALM[sd].n0=f2.n.clone().applyQuaternion(gq);}}
-  // turn a hand (world) so its fingers point along fW and its palm faces pW
-  const _hq=new THREE.Quaternion(),_hm1=new THREE.Matrix4(),_hm2=new THREE.Matrix4();
-  function aimHand(sd,fW,pW){const Pm=PALM[sd];if(!Pm.q0)return;const gq=g.getWorldQuaternion(new THREE.Quaternion()),gi=gq.clone().invert();
-    const f=fW.clone().applyQuaternion(gi).normalize(),n=pW.clone().applyQuaternion(gi);n.addScaledVector(f,-n.dot(f)).normalize();
-    _hm1.makeBasis(f,n,new V3().crossVectors(f,n));const f0=Pm.f0,n0=Pm.n0.clone().addScaledVector(Pm.f0,-Pm.n0.dot(Pm.f0)).normalize();_hm2.makeBasis(f0,n0,new V3().crossVectors(f0,n0)).invert();
-    _hq.setFromRotationMatrix(_hm1.multiply(_hm2));const wq=gq.clone().multiply(_hq).multiply(Pm.q0);const pq=Pm.H.parent.getWorldQuaternion(new THREE.Quaternion()).invert();Pm.H.quaternion.copy(pq.multiply(wq));Pm.H.updateMatrixWorld(true);}
-  // turn the palm the way a person does: mostly by rolling the forearm (70 %), the rest at the wrist, then bend the wrist so the fingers
-  // point level (fY = wanted vertical component). Never spins the hand around on its own (that twisted the sleeve like a candy wrapper).
+    out.n.crossVectors(out.f,out.a).multiplyScalar(Pm.sg);return out;}
+  for(const sd of ['left','right']){const L2=sd==='left',segs=['Proximal','Intermediate','Distal'].map(k=>bone((L2?'Left':'Right')+'Index'+k)).filter(Boolean);
+    if(segs.length===3){const tipOf=()=>{g.updateMatrixWorld(true);const a2=segs[2].getWorldPosition(new V3()),b2=segs[1].getWorldPosition(new V3());return a2.add(a2.clone().sub(b2));};
+      const r0=segs.map(b=>b.rotation.z);segs.forEach(b=>b.rotation.z=0);const t0=tipOf();segs.forEach(b=>b.rotation.z=(L2?-1:1)*.9);const t1=tipOf();segs.forEach((b,i)=>b.rotation.z=r0[i]);g.updateMatrixWorld(true);
+      const fr0=palm(sd,{});if(fr0)PALM[sd].sg=t1.sub(t0).dot(fr0.n)>=0?1:-1;}}
+  // turn the palm like a person does (roll the forearm 70 %, the wrist 30 %), then bend the wrist about the knuckle line so the fingers point at height fy
   const _oq=new THREE.Quaternion(),_ofr={};
   function rotBoneW(b,q){const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();b.quaternion.copy(pq.multiply(q.clone().multiply(wq)));b.updateMatrixWorld(true);}
   function orientHand(sd,LA0,pW,fY){const Hh=PALM[sd].H;if(!Hh||!LA0||!palm(sd,_ofr))return;
     const ax=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3())).normalize();
     const nP=_ofr.n.clone().addScaledVector(ax,-_ofr.n.dot(ax)),pP=pW.clone().addScaledVector(ax,-pW.dot(ax));
-    if(nP.lengthSq()>1e-6&&pP.lengthSq()>1e-6){nP.normalize();pP.normalize();let th=Math.atan2(new V3().crossVectors(nP,pP).dot(ax),nP.dot(pP));th=clamp(th,-3.1,3.1);
+    if(nP.lengthSq()>1e-6&&pP.lengthSq()>1e-6){nP.normalize();pP.normalize();const th=clamp(Math.atan2(new V3().crossVectors(nP,pP).dot(ax),nP.dot(pP)),-3.1,3.1);
       rotBoneW(LA0,_oq.setFromAxisAngle(ax,th*.7));rotBoneW(Hh,_oq.setFromAxisAngle(ax,th*.3));}
     if(fY!=null&&palm(sd,_ofr)){const ft=_ofr.f.clone();ft.y=0;if(ft.lengthSq()>1e-6){ft.normalize();ft.y=fY;ft.normalize();
-      // bend only about the knuckle line (the wrist's real hinge), so the palm keeps facing where it was turned
-      const A=_ofr.a.clone(),fp=ft.addScaledVector(A,-ft.dot(A));if(fp.lengthSq()>1e-6){fp.normalize();const ang=Math.atan2(new V3().crossVectors(_ofr.f,fp).dot(A),_ofr.f.dot(fp));rotBoneW(Hh,_oq.setFromAxisAngle(A,clamp(ang,-.9,.9)));}}}}
-  const fingers=['Index','Middle','Ring','Little','Thumb'].flatMap(f=>['Left','Right'].flatMap(sd=>['Proximal','Intermediate','Distal'].map(k=>({n:bone(sd+f+k),s:sd==='Left'?1:-1,th:f==='Thumb',seg:k})))).filter(x=>x.n);
+      const A=_ofr.a.clone(),fp=ft.addScaledVector(A,-ft.dot(A));if(fp.lengthSq()>1e-6){fp.normalize();rotBoneW(Hh,_oq.setFromAxisAngle(A,clamp(Math.atan2(new V3().crossVectors(_ofr.f,fp).dot(A),_ofr.f.dot(fp)),-.9,.9)));}}}}
   // bone lengths (world metres) for the two-bone IK
   g.updateMatrixWorld(true);const pa=new V3(),pb=new V3();
   const len=(a,b)=>{a.getWorldPosition(pa);b.getWorldPosition(pb);return pa.distanceTo(pb);};
@@ -3565,7 +3547,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
        const d=new THREE.Mesh(new THREE.PlaneGeometry(.042*SC,.042*SC),blushMat);d.position.copy(at).addScaledVector(nrm,.0015);d.lookAt(at.clone().add(nrm));d.renderOrder=5;scene.add(d);head.attach(d);d.userData.base=d.position.clone();d.userData.sc=d.scale.clone();d.userData.dir=head.worldToLocal(at.clone().addScaledVector(out,.01)).sub(head.worldToLocal(at.clone()));d.userData.up=head.worldToLocal(at.clone().setY(at.y+.01)).sub(head.worldToLocal(at.clone()));blushes.push(d);}}}
   let blushK=0;
   // props held in the hands (hand-bone frame: left hand points -x, right hand +x, palm -y)
-  const cloth=new THREE.Mesh(TOWEL_FLAT,TOWEL_MAT2),clothH=new THREE.Mesh(TOWEL_HANG,TOWEL_MAT2);cloth.userData.noBatch=clothH.userData.noBatch=true;scene.add(cloth,clothH);cloth.visible=clothH.visible=false; // open towel under the palm when wiping / gathered in the fist otherwise
+  const cloth=new THREE.Mesh(TOWEL_FLAT,TOWEL_MAT2),clothH=new THREE.Mesh(TOWEL_HANG,TOWEL_MAT2);cloth.userData.noBatch=clothH.userData.noBatch=true;scene.add(cloth,clothH);cloth.visible=clothH.visible=false;
   const hGlass=tumbler();hGlass.scale.setScalar(.9);scene.add(hGlass);hGlass.visible=false;
   const hShaker=shaker();hShaker.scale.setScalar(.85);hShaker.position.set(.06,-.07,.11);hShaker.rotation.x=-Math.PI/2;if(rH)rH.add(hShaker);hShaker.visible=false;
   const holdM=new THREE.MeshStandardMaterial({color:0xf6f3ee,roughness:.4});
@@ -3594,7 +3576,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const CLOTH_KINDS=new Set(['wipe','wipelow','polish','wall']);
   const clothFetch=k=>[{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw},{t:'do',f:()=>{o._fetch=k;}},{t:'work',kind:'fetch',d:1.7},{t:'do',f:()=>{o._fetch=null;o._cloth=k==='cloth';}}];
   function clothWrap(list){let last=-1;list.forEach((s2,i)=>{if(s2.t==='work'&&CLOTH_KINDS.has(s2.kind))last=i;});
-    if(last<0)return o._cloth?[...clothFetch('clothBack'),...list]:list; // still holding it: put it away first
+    if(last<0)return o._cloth?[...clothFetch('clothBack'),...list]:list;
     return [...(o._cloth?[]:clothFetch('cloth')),...list.slice(0,last+1),...clothFetch('clothBack'),...list.slice(last+1)];}
   const plan=list=>{queue=clothWrap(list);act=null;};
   const say=i=>({t:'do',f:()=>rcap(CHARS[o.char].staff[sp]+'「'+(setFocus(o.char),TX()).LOVE_VISIT[loveStageOf(o.char)][i]+'」',5)});
@@ -3805,7 +3787,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       else if(lookViewerT>0)target=viewer;
       else if(lookAtPt)target=lookAtPt;
       else if(walking>=1){target=tmp.copy(g.position).addScaledVector(fwd,3).setY(g.position.y+1.35);if(gazeMode==='viewer'&&gazeT>2&&!inBack)target=viewer;}
-      else if(workKind){const wp=tmp.copy(g.position).addScaledVector(fwd,workKind==='polish'?.32:workKind==='reach'?.6:.45).setY(g.position.y+(workKind==='wipelow'?.74:workKind==='wall'?1.35:workKind==='polish'?1.15:workKind==='shake'?1.35:workKind==='machine'?1.12:workKind==='reach'?1.75:(workKind==='milk'||workKind==='kettle'||workKind==='pour')?1.04:.97));
+      else if(workKind){const wp=tmp.copy(g.position).addScaledVector(fwd,workKind==='polish'?.32:workKind==='reach'?.6:workKind==='wall'?.58:.45).setY(g.position.y+(workKind==='wipelow'?.74:workKind==='wall'?.93:workKind==='polish'?1.15:workKind==='shake'?1.35:workKind==='machine'?1.12:workKind==='reach'?1.75:(workKind==='milk'||workKind==='kettle'||workKind==='pour')?1.04:.97));
         target=(gazeMode==='viewer'&&gazeT<2.5&&!inBack)?viewer:wp;}
       else target=gazeMode==='viewer'?viewer:gazePt;
       eyePt.lerp(target,1-Math.exp(-dt*(sitK>.5?7:16)));headPt.lerp(target,1-Math.exp(-dt*(sitK>.5?.95:2.6)));eyeT.position.copy(eyePt);
@@ -3825,7 +3807,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       workK+=((workKind?1:0)-workK)*Math.min(1,dt*3);
       leanK+=((sitK>.5&&sitPose==='lean'?1:0)-leanK)*Math.min(1,dt*1.8);
       const poseDef=sitK>.5?ARM_POSES[sitPose==='lap'?'lap':'counter']:ARM_POSES[standPose];
-      const _sd=0;const wantLean=(walkW>.5?-.03:poseDef.lean)-(workKind==='wipelow'?.32:workKind==='wipe'?.12:workKind==='machine'?.05:0)*workK-(sitK>.5&&sitPose==='table'?.08:0)-leanK*.3-lapK*.1-kissK*(.16-.12*lapK)-(o._fk||0)*.3-((workKind==='place'||workKind==='placeLow')?Math.min(.32,Math.max(0,((o._reach||.5)-.42))*.9+(workKind==='placeLow'?.12:0))*workK:0);
+      const _sd=0;const wantLean=(walkW>.5?-.03:poseDef.lean)-(workKind==='wipelow'?.32:workKind==='wipe'?.12:workKind==='wall'?.16:workKind==='machine'?.05:0)*workK-(sitK>.5&&sitPose==='table'?.08:0)-leanK*.3-lapK*.1-kissK*(.16-.12*lapK)-(o._fk||0)*.3-((workKind==='place'||workKind==='placeLow')?Math.min(.32,Math.max(0,((o._reach||.5)-.42))*.9+(workKind==='placeLow'?.12:0))*workK:0);
       curLean+=(wantLean-curLean)*Math.min(1,dt*3);
       g.updateMatrixWorld(true);inv.copy(g.matrixWorld).invert();toLocal(headPt,tmp);
       const hy=1.52-.12*sitK-.14*leanK;let yaw=clamp(Math.atan2(tmp.x,tmp.z),-1.3,1.3),pit=clamp(Math.atan2(tmp.y-hy,Math.hypot(tmp.x,tmp.z)),-.5,.45);
@@ -3849,21 +3831,21 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           poleR=new V3().addScaledVector(fwd,.35).addScaledVector(new V3(0,1,0),-1).addScaledVector(new V3(fwd.z,0,-fwd.x),-.35);}}
       if(walkW>.3&&sitK===0){const k=walkW;if(o._carry)dL.lerp(new V3(.12,1.03,.24),k);else dL.lerp(new V3(.18,.81,.03-sw*.13),k);dR.lerp(new V3(-.18,.81,.03+sw*.13),k);poleKind='side';}
       if(workK>.01){const k=workK,wt=t*2.2;let wl,wr;
-        if(workKind==='wipe'){wl=[.13+Math.cos(wt)*.08,.975,.3+Math.sin(wt)*.06];wr=[-.16,.985,.27];}
+        if(workKind==='wipe'){wl=[.13+Math.cos(wt)*.08,.975,.3+Math.sin(wt)*.06];wr=[-.16,.995,.34];}
         else if(workKind==='wipelow'){wl=[.12+Math.cos(wt)*.09,.78,.4+Math.sin(wt)*.06];wr=[-.17,.82,.22];}
-        else if(workKind==='wall'){const a2=t*2.6;wl=[.06+Math.cos(a2)*.09,1.32+Math.sin(a2)*.1,.36];wr=[-.19,.83,.04];}
+        else if(workKind==='wall'){const a2=t*2.6;wl=[.08+Math.cos(a2)*.08,.945,.56+Math.sin(a2)*.05];wr=[-.2,.955,.47];} // wiping the back cabinet top (57 cm behind her)
         else if(workKind==='fetch'){const k2=o._fk||0;wl=[.12,.98-k2*.46,.16-k2*.06];wr=[-.12,.98-k2*.46,.16-k2*.06];} // the cupboard door is at the back face of the counter: stay in the aisle
         else if(workKind==='place'||workKind==='placeLow'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI*.5),pa=o._placeAt;
           let tx=.06,ty=workKind==='placeLow'?.8:1.0,tz=.5;
           if(pa){const v=toLocal(pa,new V3()),d=Math.hypot(v.x,v.z),m=Math.min(1,.62/Math.max(d,.01));tx=v.x*m;tz=v.z*m;ty=v.y+.115;o._reach=d;}
           wl=[.06+(tx-.06)*k2,1.0+(ty-1.0)*k2,.32+(tz-.32)*k2];wr=[-.14,Math.min(.99,ty+.02),.32];}
         else if(workKind==='polish'){wr=[-.08,1.03,.25];wl=[.0+Math.cos(wt*1.5)*.022,1.21+Math.sin(wt*1.5)*.015,.27];}
-        else if(workKind==='machine'){const ph=(t*.6)%1,rc=ph<.6?Math.sin(ph/.6*Math.PI):0;wr=[-.06,1.18+rc*.03,.3+rc*.05];wl=[.16,.985,.27];}
+        else if(workKind==='machine'){const ph=(t*.6)%1,rc=ph<.6?Math.sin(ph/.6*Math.PI):0;wr=[-.06,1.18+rc*.03,.3+rc*.05];wl=[.16,.995,.34];}
         else if(workKind==='milk'){const w=Math.sin(t*3.2)*.012;wl=[.05,1.03,.3];wr=[-.03+w,1.13,.3];}
-        else if(workKind==='kettle'){wl=[.16,.985,.27];wr=[-.04,1.16,.29];}
+        else if(workKind==='kettle'){wl=[.16,.995,.34];wr=[-.04,1.16,.29];}
         else if(workKind==='pour'){wl=[.05,1.02,.3];wr=[-.02,1.15,.3];}
         else if(workKind==='reach'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI);wr=[-.1,1.2+k2*.42,.25+k2*.15];wl=[.18,.82,.04];}
-        else{const on=(t%4)<2.6,v=on?Math.sin(t*16)*.035:0;wr=[-.15,1.3+v,.17];wl=[.16,.985,.27];}
+        else{const on=(t%4)<2.6,v=on?Math.sin(t*16)*.035:0;wr=[-.15,1.3+v,.17];wl=[.16,.995,.34];}
         if(wl){dL.lerp(new V3(...wl),k);dR.lerp(new V3(...wr),k);poleKind='side';}}
       if(sk>0)dR.lerp(new V3(-.1,1.05,.42),sk);
       if(lapK>.01){const vl=toLocal(viewer,new V3());dL.lerp(new V3(vl.x+.15,vl.y-.11,vl.z+.07),lapK);dR.lerp(new V3(vl.x-.15,vl.y-.11,vl.z+.07),lapK);poleKind='side';}
@@ -3892,47 +3874,51 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       const relax=standPose==='down'&&sitK<.5&&!workKind;
       if(lH)lH.rotation.set(0,relax?.2:0,relax?.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?-.35:.12));
       if(rH)rH.rotation.set(-leanK*.9,relax?-.2:0,relax?-.25:(poseDef===ARM_POSES.front||poseDef===ARM_POSES.lap?.35:-.12));
-      const wkOn0=workK>.3,prog0=clamp((o._we||0)/(o._wd||1),0,1),cloJob=CLOTH_KINDS.has(workKind)&&wkOn0;
-      const clothVis=!!o._cloth||cloJob||(workKind==='fetch'&&((o._fetch==='cloth'&&prog0>.5)||(o._fetch==='clothBack'&&prog0<.5)));
-      hGlass.visible=workKind==='polish'&&workK>.3;hShaker.visible=workKind==='shake'&&workK>.3;
-      const seatedHands=sitK>.5&&(sitPose==='table'||sitPose==='lean')&&lapK<.01;
-      if(seatedHands){ // seated beside you: loose fists, backs of the hands up, resting on the counter top
-        const f2=fwd.clone();for(const [sd,LA0] of [['left',lLA],['right',rLA]]){const Hh=PALM[sd].H;if(!Hh||!LA0)continue;const fa=Hh.getWorldPosition(new V3()).sub(LA0.getWorldPosition(new V3()));fa.y=0;if(fa.lengthSq()<1e-6)fa.copy(f2);
-          orientHand(sd,LA0,new V3(0,-1,0),-.08);}}
-      const holdL=(o._carry==='cup'||o._carry==='glass'||(workKind==='milk'&&wkOn0)||(workKind==='pour'&&wkOn0)),holdR=hGlass.visible||hShaker.visible||(wkOn0&&(workKind==='milk'||workKind==='kettle'||workKind==='pour'||(workKind==='reach'&&prog0>.5)));
-      const clothFlat=cloJob&&workKind!=='polish';cloth.visible=clothVis&&clothFlat;clothH.visible=clothVis&&!clothFlat;
-      { // holding a cup or glass: turn the wrist so the palm faces the cup from the side (fingers wrap around it, thumb on the other side)
-        const lwv=new V3(fwd.z,0,-fwd.x);
-        const side=(sd,LA0,pal)=>orientHand(sd,LA0,pal,-.1);
-        if(holdL&&!seatedHands)side('left',lLA,lwv.clone().negate().setY(-.15));
-        if(hGlass.visible&&!seatedHands)side('right',rLA,lwv.clone().setY(-.15));
-        if(clothFlat)orientHand('left',lLA,workKind==='wall'?fwd.clone():new V3(0,-1,0),workKind==='wall'?null:-.05);
-        const hipY=g.position.y+.95,hang=sitK<.3&&lapK<.01&&o._kiss==null&&!workKind&&leanK<.05; // arms hanging (hands below the waist): checked per hand below
-        if(hang){ // arms down (standing, walking, carrying the towel): palms face the thighs, a little to the back; backs of the hands outward
-          if(!holdL&&lH&&lLA&&lH.getWorldPosition(va).y<lLA.getWorldPosition(vb).y)orientHand('left',lLA,lwv.clone().negate().addScaledVector(fwd,-.25).normalize(),null);
-          if(!holdR&&rH&&rLA&&rH.getWorldPosition(va).y<rLA.getWorldPosition(vb).y)orientHand('right',rLA,lwv.clone().addScaledVector(fwd,-.25).normalize(),null);}} // wiping: the open hand lies flat on the towel
-      const curlL=seatedHands?.7:holdL?1.0:clothVis?(clothFlat?.08:1.0):(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.45;
-      const curlR=seatedHands?.7:holdR?1.0:(poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.6:.45;
-      for(const f of fingers){const c0=f.s>0?curlL:curlR,hc=f.s>0?holdL:holdR,c=f.th&&hc?.5:c0; // around a cup the thumb stays half-open, on the far side of the cup
-        if(f.th){ // thumb poses fitted on the model (tip beside the open hand / in front of the index finger / over the fist), blended by how closed the hand is
-          const P0=[-1.2,.9,-.9,.6],P1=[-.3,.9,-.9,0],P2=[0,.9,-.9,.3],u=c<=.15?0:c<.45?(c-.15)/.3:c<.9?1+(c-.45)/.45:2;
-          const q=u<=1?P0.map((v,i)=>v+(P1[i]-v)*u):P1.map((v,i)=>v+(P2[i]-v)*(u-1)),k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
-        else f.n.rotation.z=-f.s*c*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion is -z on the left hand, +z on the right (was bending the fingers backwards)
-      const wkOn=workK>.3,prog=clamp((o._we||0)/(o._wd||1),0,1);
+      // ---- hands: one spec per hand for the situation {p: palm faces, fy: finger height (null = leave the wrist bend), c: how closed}
+      const wkOn=workK>.3,prog=clamp((o._we||0)/(o._wd||1),0,1),cloJob=CLOTH_KINDS.has(workKind)&&wkOn;
+      const clothVis=!!o._cloth||cloJob||(workKind==='fetch'&&((o._fetch==='cloth'&&prog>.5)||(o._fetch==='clothBack'&&prog<.5)));
+      const lOnTop=!!(lH&&Math.abs(lH.getWorldPosition(va).y-(P.home.y+.98))<.06)&&sitK<.3;
+      const clothFlat=(cloJob&&(workKind==='wipe'||workKind==='wipelow'||workKind==='wall'))||(clothVis&&!cloJob&&lOnTop&&workKind!=='fetch');
+      hGlass.visible=workKind==='polish'&&wkOn;hShaker.visible=workKind==='shake'&&wkOn;
       hPitcher.visible=wkOn&&workKind==='milk';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&(workKind==='pour'||(workKind==='reach'&&prog>.5));
       const fetchShow=workKind==='fetch'&&prog>.5?o._fetch:null;
       lCup.visible=(wkOn&&workKind==='milk')||o._carry==='cup'||fetchShow==='cup';lGlass.visible=(wkOn&&workKind==='pour')||o._carry==='glass'||fetchShow==='glass';
-      { // things in her hands sit against the palm, inside the curled fingers (cups stay upright so nothing spills)
+      const holdL=lCup.visible||lGlass.visible,holdR=hGlass.visible||hShaker.visible||hPitcher.visible||hKettle.visible||hBottle.visible;
+      const event=lapK>.01||o._kiss!=null||kissK>.01,seatedHands=sitK>.5&&(sitPose==='table'||sitPose==='lean')&&!event;
+      const DOWN=new V3(0,-1,0),lwv=new V3(fwd.z,0,-fwd.x),inL=lwv.clone().negate(),inR=lwv.clone(),topY=P.home.y+.97;
+      const low=(H,LA)=>H&&LA&&H.getWorldPosition(va).y<Math.min(LA.getWorldPosition(vb).y-.02,topY-.1);
+      const onTop=H=>H&&Math.abs(H.getWorldPosition(va).y-topY-.01)<.06;
+      const thigh=inn=>({p:inn.clone().addScaledVector(fwd,-.25).normalize(),fy:null,c:.45});
+      let sL=null,sR=null;
+      if(!event){
+        if(seatedHands){sL={p:DOWN,fy:-.03,c:.6};sR=leanK>.5?null:{p:DOWN,fy:-.03,c:.6};}                 // beside you: loose fists, backs up, on the counter top
+        else if(clothFlat){sL={p:DOWN,fy:-.02,c:.05};}                                                          // wiping: flat open hand on the towel
+        else if(workKind==='polish'&&wkOn){sL={p:inL.clone().addScaledVector(fwd,.35).normalize(),fy:null,c:.85};sR={p:inR.clone(),fy:.05,c:1};} // towel in the left fist, glass upright in the right
+        if(!sL&&holdL)sL={p:inL.clone().setY(-.1).normalize(),fy:-.08,c:1};                                     // a cup / glass: palm against its side, fingers around it
+        if(!sR&&holdR)sR={p:inR.clone().setY(-.1).normalize(),fy:-.05,c:1};                                     // bottle / pitcher / kettle / shaker
+        if(!sL&&workKind!=='fetch'&&onTop(lH))sL={p:DOWN,fy:0,c:.3};                              // a hand resting on the counter top: flat, fingers level (not hanging over the edge)
+        if(!sR&&workKind!=='fetch'&&onTop(rH))sR={p:DOWN,fy:0,c:.3};
+        if(!sL&&workKind!=='fetch'&&sitK<.3&&low(lH,lLA))sL=thigh(inL);                                          // arms down: palms to the thighs, lightly closed
+        if(!sR&&workKind!=='fetch'&&sitK<.3&&low(rH,rLA))sR=thigh(inR);
+        if(sL&&clothVis&&!cloJob&&!onTop(lH))sL.c=1;}                                                                         // carrying the towel: a fist around one corner
+      if(sL)orientHand('left',lLA,sL.p,sL.fy);if(sR)orientHand('right',rLA,sR.p,sR.fy);
+      const dc=(poseDef===ARM_POSES.front||poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.5:.45;
+      const cL=sL?sL.c:dc,cR=sR?sR.c:dc;
+      for(const f of fingers){const c0=f.s>0?cL:cR,hold=f.s>0?holdL:holdR,c=f.th&&hold?.5:c0;
+        if(f.th){ // thumb poses fitted on the model: beside the open hand / in front of the index finger / over the fist (blended by how closed the hand is)
+          const P0=[-1.2,.9,-.9,.6],P1=[-.3,.9,-.9,0],P2=[0,.9,-.9,.3],u=c<=.15?0:c<.45?(c-.15)/.3:c<.9?1+(c-.45)/.45:2;
+          const q=u<=1?P0.map((v,i)=>v+(P1[i]-v)*u):P1.map((v,i)=>v+(P2[i]-v)*(u-1)),k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
+        else f.n.rotation.z=-f.s*c0*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion: -z on the left hand, +z on the right
+      cloth.visible=clothVis&&clothFlat;clothH.visible=clothVis&&!clothFlat;
+      { // held things sit against the palm, inside the curled fingers (cups upright)
         g.updateMatrixWorld(true);const fr={},up=new V3(0,1,0);
         const gripUp=(m,sd,r,h)=>{if(!m.visible||!palm(sd,fr))return;const nh=Math.hypot(fr.n.x,fr.n.z),nv=Math.abs(fr.n.y);
           const cen=fr.c.clone().addScaledVector(fr.n,r*nh+h*.5*nv+.01).addScaledVector(fr.f,.012);m.position.copy(cen).addScaledVector(up,-h*.5);m.quaternion.setFromAxisAngle(up,bodyYaw);};
         gripUp(lCup,'left',.042,.072);gripUp(lGlass,'left',.032,.09);gripUp(hGlass,'right',.032,.09);
         if(clothVis&&palm('left',fr)){
-          if(clothFlat){ // open towel lying under the flat hand, sticking out past the fingertips and the sides (like wiping with a napkin)
-            const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
+          if(clothFlat){const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
             cloth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));cloth.position.copy(fr.c).addScaledVector(fr.n,.011).addScaledVector(fr.f,.035);}
-          else{ // a corner gripped in the fist, the rest hanging down
-            const X=fr.a.clone();X.y=0;if(X.lengthSq()<1e-6)X.set(1,0,0);X.normalize();const Y=new V3(0,1,0),Z=new V3().crossVectors(X,Y);
+          else{const X=fr.a.clone();X.y=0;if(X.lengthSq()<1e-6)X.set(1,0,0);X.normalize();const Y=new V3(0,1,0),Z=new V3().crossVectors(X,Y);
             clothH.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));clothH.position.copy(fr.c).addScaledVector(fr.n,.022).addScaledVector(fr.f,.015).add(new V3(0,.02,0));}}}
       const pourTilt=(workKind==='milk'||workKind==='kettle'||workKind==='pour')?Math.min(1,prog*4)*Math.min(1,(1-prog)*5):0;
       if(rH&&pourTilt>0)rH.rotation.x+=-.9*pourTilt;
