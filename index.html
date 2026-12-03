@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-03a</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-03c</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -3515,10 +3515,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
     out.c=out.c||new V3();out.f=out.f||new V3();out.a=out.a||new V3();out.n=out.n||new V3();
     out.c.copy(_pa).lerp(_pb,.6);out.f.copy(_pb).sub(_pa).normalize();Pm.i.getWorldPosition(_pc2);out.a.copy(_pc2);Pm.l.getWorldPosition(_pc2);out.a.sub(_pc2);out.a.addScaledVector(out.f,-out.a.dot(out.f)).normalize();
     out.n.crossVectors(out.f,out.a).multiplyScalar(Pm.sg);return out;}
-  for(const sd of ['left','right']){const L2=sd==='left',segs=['Proximal','Intermediate','Distal'].map(k=>bone((L2?'Left':'Right')+'Index'+k)).filter(Boolean);
-    if(segs.length===3){const tipOf=()=>{g.updateMatrixWorld(true);const a2=segs[2].getWorldPosition(new V3()),b2=segs[1].getWorldPosition(new V3());return a2.add(a2.clone().sub(b2));};
-      const r0=segs.map(b=>b.rotation.z);segs.forEach(b=>b.rotation.z=0);const t0=tipOf();segs.forEach(b=>b.rotation.z=(L2?-1:1)*.9);const t1=tipOf();segs.forEach((b,i)=>b.rotation.z=r0[i]);g.updateMatrixWorld(true);
-      const fr0=palm(sd,{});if(fr0)PALM[sd].sg=t1.sub(t0).dot(fr0.n)>=0?1:-1;}}
+  PALM.left.sg=1;PALM.right.sg=-1; // anatomy: palm normal = (wrist->fingers) x (little->index) on the left hand, the opposite on the right
   // turn the palm like a person does (roll the forearm 70 %, the wrist 30 %), then bend the wrist about the knuckle line so the fingers point at height fy
   const _oq=new THREE.Quaternion(),_ofr={};
   function rotBoneW(b,q){const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();b.quaternion.copy(pq.multiply(q.clone().multiply(wq)));b.updateMatrixWorld(true);}
@@ -3900,15 +3897,17 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         if(!sR&&workKind!=='fetch'&&onTop(rH))sR={p:DOWN,fy:0,c:.3};
         if(!sL&&workKind!=='fetch'&&sitK<.3&&low(lH,lLA))sL=thigh(inL);                                          // arms down: palms to the thighs, lightly closed
         if(!sR&&workKind!=='fetch'&&sitK<.3&&low(rH,rLA))sR=thigh(inR);
+        // anything else (a hand moving between poses): a neutral hand, palm half inward / half down, never palm-up
+        if(!sL&&workKind!=='fetch'&&sitK<.3)sL={p:inL.clone().add(DOWN).normalize(),fy:null,c:.45};
+        if(!sR&&workKind!=='fetch'&&sitK<.3)sR={p:inR.clone().add(DOWN).normalize(),fy:null,c:.45};
         if(sL&&clothVis&&!cloJob&&!onTop(lH))sL.c=1;}                                                                         // carrying the towel: a fist around one corner
       if(sL)orientHand('left',lLA,sL.p,sL.fy);if(sR)orientHand('right',rLA,sR.p,sR.fy);
       const dc=(poseDef===ARM_POSES.front||poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.5:.45;
       const cL=sL?sL.c:dc,cR=sR?sR.c:dc;
       for(const f of fingers){const c0=f.s>0?cL:cR,hold=f.s>0?holdL:holdR,c=f.th&&hold?.5:c0;
-        if(f.th){ // thumb poses fitted on the model: beside the open hand / in front of the index finger / over the fist (blended by how closed the hand is)
-          const P0=[-1.2,.9,-.9,.6],P1=[-.3,.9,-.9,0],P2=[0,.9,-.9,.3],u=c<=.15?0:c<.45?(c-.15)/.3:c<.9?1+(c-.45)/.45:2;
-          const q=u<=1?P0.map((v,i)=>v+(P1[i]-v)*u):P1.map((v,i)=>v+(P2[i]-v)*(u-1)),k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
-        else f.n.rotation.z=-f.s*c0*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion: -z on the left hand, +z on the right
+        if(f.th){ // thumb poses fitted on the model (left hand; mirrored for the right): open hand = thumb beside the index finger, relaxed = in front of it on the palm side, fist = over the curled fingers
+          const q=c<.2?[-1.5,.9,-.9,.6]:c<.75?[1.2,.6,.3,.6]:[0,.6,.3,.6],k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
+        else f.n.rotation.z=f.s*c0*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion (toward the palm): +z on the left hand, -z on the right
       cloth.visible=clothVis&&clothFlat;clothH.visible=clothVis&&!clothFlat;
       { // held things sit against the palm, inside the curled fingers (cups upright)
         g.updateMatrixWorld(true);const fr={},up=new V3(0,1,0);
