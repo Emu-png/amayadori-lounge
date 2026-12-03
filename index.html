@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-03c</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-03f</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
@@ -3487,6 +3487,48 @@ const ARM_POSES={
 const BLUSH_TEX=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,0,64,64,64); // soft round blush: smooth falloff, no hard edge
   [[0,.62],[.25,.52],[.45,.36],[.62,.2],[.78,.08],[.9,.025],[1,0]].forEach(([t,a])=>gr.addColorStop(t,`rgba(255,${Math.round(96+t*30)},${Math.round(122+t*20)},${a})`));
   g.fillStyle=gr;g.fillRect(0,0,128,128);});
+// ---- floor navigation for the staff: a walkable grid built from the furniture, and A* paths around it ----
+// Every mesh whose box reaches between ankle and waist height (tables, chairs, stools, counters, shelves, pillars, walls) blocks the floor under it,
+// grown by a body radius. Walks are routed around them (and around the counter ends instead of through the counter).
+const NAV={grids:{},CELL:.08,R:.17};
+function navGrid(y0){const key=y0>26?'bar':'cafe';let G=NAV.grids[key];if(G)return G;
+  const B=key==='bar'?{x0:-9.5,x1:9.5,z0:21,z1:43}:{x0:6.5,x1:19.5,z0:-2.5,z1:14.5},C=NAV.CELL,W=Math.ceil((B.x1-B.x0)/C),H=Math.ceil((B.z1-B.z0)/C);
+  const blk=new Uint8Array(W*H),box=new THREE.Box3(),skip=new Set();
+  for(const r of robots)if(r&&r.g)r.g.traverse(o=>skip.add(o));rig.traverse(o=>skip.add(o));
+  scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||skip.has(o)||o.userData.sbBatch||o.userData.isOutline||o.userData.btn||o.userData.noBatch)return;
+    for(let q=o;q;q=q.parent)if(!q.visible)return;
+    const g2=o.geometry;if(!g2||!g2.attributes.position)return;if(!g2.boundingBox)g2.computeBoundingBox();box.copy(g2.boundingBox).applyMatrix4(o.matrixWorld);
+    if(o.isInstancedMesh){box.makeEmpty();const m4=new THREE.Matrix4(),b2=new THREE.Box3();for(let i=0;i<o.count;i++){o.getMatrixAt(i,m4);b2.copy(g2.boundingBox).applyMatrix4(m4).applyMatrix4(o.matrixWorld);box.union(b2);}}
+    if(box.min.y>y0+1.05||box.max.y<y0+.15||box.max.y>y0+30)return;const sx=box.max.x-box.min.x,sz=box.max.z-box.min.z;if(sx>3.2&&sz>3.2)return;
+    const R=NAV.R,i0=Math.max(0,Math.floor((box.min.x-R-B.x0)/C)),i1=Math.min(W-1,Math.floor((box.max.x+R-B.x0)/C)),j0=Math.max(0,Math.floor((box.min.z-R-B.z0)/C)),j1=Math.min(H-1,Math.floor((box.max.z+R-B.z0)/C));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)blk[j*W+i]=1;});
+  G={B,W,H,blk,y0};NAV.grids[key]=G;return G;}
+function navFree(G,i,j){return i>=0&&j>=0&&i<G.W&&j<G.H&&!G.blk[j*G.W+i];}
+function navCell(G,p){return [Math.floor((p.x-G.B.x0)/NAV.CELL),Math.floor((p.z-G.B.z0)/NAV.CELL)];}
+function navNearestFree(G,c){if(navFree(G,c[0],c[1]))return c;for(let r=1;r<10;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;if(navFree(G,c[0]+di,c[1]+dj))return [c[0]+di,c[1]+dj];}return null;}
+function navLOS(G,a,b){const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/(NAV.CELL*.5)));for(let k=0;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,z=a.z+(b.z-a.z)*k/n,c=navCell(G,{x,z});if(!navFree(G,c[0],c[1]))return false;}return true;}
+// returns intermediate points (world) from a to b, or null when a straight walk is fine / no route exists
+function navPath(a,b){const G=navGrid(a.y);const ca=navCell(G,a),cb=navCell(G,b);if(ca[0]<0||ca[1]<0||ca[0]>=G.W||ca[1]>=G.H||cb[0]<0||cb[1]<0||cb[0]>=G.W||cb[1]>=G.H)return null;
+  const s0=navNearestFree(G,ca),t0=navNearestFree(G,cb);if(!s0||!t0)return null;
+  const toW=c=>new V3(G.B.x0+(c[0]+.5)*NAV.CELL,a.y,G.B.z0+(c[1]+.5)*NAV.CELL);
+  const sw=toW(s0),tw=toW(t0);if(navFree(G,ca[0],ca[1])&&navFree(G,cb[0],cb[1])&&navLOS(G,a,b))return null;
+  if(!navFree(G,cb[0],cb[1])&&navFree(G,ca[0],ca[1])&&navLOS(G,a,tw)){const o2=[tw];o2.goalBlocked=true;return o2;}
+  const W=G.W,N=W*G.H,gS=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=[];
+  const push=(i,f)=>{heap.push([f,i]);let k=heap.length-1;while(k>0){const p=(k-1)>>1;if(heap[p][0]<=heap[k][0])break;[heap[p],heap[k]]=[heap[k],heap[p]];k=p;}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let k=0;for(;;){const l=2*k+1,r=l+1;let m=k;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===k)break;[heap[m],heap[k]]=[heap[k],heap[m]];k=m;}}return top;};
+  const si=s0[1]*W+s0[0],ti=t0[1]*W+t0[0],h=i=>{const dx=Math.abs(i%W-t0[0]),dz=Math.abs(((i/W)|0)-t0[1]);return Math.max(dx,dz)+.414*Math.min(dx,dz);};
+  gS[si]=0;push(si,h(si));let found=false,it=0;
+  while(heap.length&&it++<60000){const [,c]=pop();if(closed[c])continue;closed[c]=1;if(c===ti){found=true;break;}const cx=c%W,cz=(c/W)|0;
+    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dz)continue;const nx=cx+dx,nz=cz+dz;if(!navFree(G,nx,nz))continue;if(dx&&dz&&(!navFree(G,cx+dx,cz)||!navFree(G,cx,cz+dz)))continue;
+      const ni=nz*W+nx,ng=gS[c]+(dx&&dz?1.414:1);if(ng<gS[ni]){gS[ni]=ng;from[ni]=c;push(ni,ng+h(ni));}}}
+  if(!found)return null;
+  const cells=[];for(let c=ti;c!==-1;c=from[c])cells.push(c);cells.reverse();const pts=cells.map(c=>toW([c%W,(c/W)|0]));
+  // string pulling: keep only the corners
+  const out=[];let cur=navFree(G,ca[0],ca[1])?a.clone():sw;if(!navFree(G,ca[0],ca[1]))out.push(sw);let k=0;
+  while(k<pts.length-1){let far=k+1;for(let m=pts.length-1;m>k+1;m--){if(navLOS(G,cur,pts[m])){far=m;break;}}cur=pts[far];out.push(cur.clone());k=far;}
+  if(out.length&&out[out.length-1].distanceTo(tw)<.01)out.pop();
+  if(!navFree(G,cb[0],cb[1])){out.push(tw);out.goalBlocked=true;} // goal inside furniture: the nearest free spot next to it
+  return out.length?out:null;}
 // cotton bar towel: an open square (for wiping, lying under the hand) and the same towel gathered in a fist, hanging down
 const TOWEL_MAT2=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#ece8df';g.fillRect(0,0,128,128);
   for(let y=0;y<128;y+=2){g.fillStyle=`rgba(0,0,0,${.03+Math.random()*.03})`;g.fillRect(0,y,128,1);}for(let x=0;x<128;x+=2){g.fillStyle=`rgba(255,255,255,${.04+Math.random()*.04})`;g.fillRect(x,0,1,128);}
@@ -3551,10 +3593,25 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
   const hPitcher=new THREE.Mesh(lathe([[0,0],[.035,0],[.037,.07],[.032,.1],[.04,.105],[.036,.106],[0,.1]],20),steelM);hPitcher.position.set(.06,-.078,.05);hPitcher.rotation.x=-Math.PI/2;if(rH)rH.add(hPitcher);
   const hKettle=kettle();hKettle.scale.setScalar(.75);hKettle.position.set(.09,-.06,0);hKettle.rotation.y=Math.PI/2;if(rH)rH.add(hKettle);
   const hBottle=new THREE.Mesh(lathe(BOTTLE_TYPES[1].p,20),new THREE.MeshStandardMaterial({color:0xc8862a,transparent:true,opacity:.75,roughness:.08,envMapIntensity:1.3}));hBottle.position.set(.06,-.072,.13);hBottle.rotation.x=-Math.PI/2;if(rH)rH.add(hBottle);
-  const lCup=new THREE.Mesh(lathe([[0,0],[.03,0],[.036,.04],[.042,.07],[.039,.072],[.033,.04],[0,.006]],24),holdM);scene.add(lCup);
-  const lGlass=tumbler();lGlass.scale.setScalar(.9);scene.add(lGlass);
+  const lCup=new THREE.Mesh(lathe([[0,0],[.036,0],[.04,.03],[.043,.08],[.044,.085],[.041,.085],[.039,.03],[.033,.006],[0,.006]],28),holdM); // a café cup the size of the one that is served (8.8 cm wide, 8.5 cm tall)
+  scene.add(lCup);
+  const lGlass=tumbler();lGlass.scale.setScalar(1.05);scene.add(lGlass);
   for(const pr of [hPitcher,hKettle,hBottle,lCup,lGlass])pr.visible=false;
   const mCup=new THREE.Mesh(lCup.geometry,holdM);mCup.visible=false;scene.add(mCup);
+  const pBottle=new THREE.Mesh(hBottle.geometry,hBottle.material),pPitcher=new THREE.Mesh(hPitcher.geometry,steelM);pBottle.visible=pPitcher.visible=false;pBottle.userData.noBatch=pPitcher.userData.noBatch=true;scene.add(pBottle,pPitcher);
+  // grips fitted on the model: finger curl so the fingertips lie on the vessel, thumb (left-hand values, mirrored for the right) around the far side
+  const GRIP={cup:{r:.044,h:.085,c:.68,th:[-1.6,-.6,-1,.9],taper:.5},glass:{r:.035,h:.106,c:.78,th:[-1.6,-.6,-.4,.9],taper:.6},bottle:{r:.047,h:.258,c:.65,th:[-1.6,-.6,-1.2,.9],at:.38,tilt:1.75},pitcher:{r:.037,h:.106,c:.75,th:[-1.6,-.6,-1,.9],at:.5,tilt:1.25}};
+  // pouring, in her own frame (x = her left, y = up from the floor, z = forward): the glass / cup stands on the counter, steadied by the left hand;
+  // the bottle / pitcher starts upright beside it and is lifted and tilted until its mouth is right above the glass. Returns wrist targets + the bottle axis.
+  function pourPose(kind,u){const V=kind==='pour'?GRIP.glass:GRIP.cup,B2=kind==='pour'?GRIP.bottle:GRIP.pitcher,top=.97,R=new V3(.03,top,.36);
+    const e=u*u*(3-2*u),th=B2.tilt*e,d=new V3(Math.sin(th),Math.cos(th),0);
+    const upBase=new V3(R.x-V.r-B2.r-.03,top+.005,R.z),upMouth=upBase.clone().addScaledVector(new V3(0,1,0),B2.h);
+    const pourMouth=new V3(R.x+.006,top+V.h+.055,R.z);const mouth=upMouth.clone().lerp(pourMouth,e),base=mouth.clone().addScaledVector(d,-B2.h);
+    if(base.y<top+.005){const dy=top+.005-base.y;base.y+=dy;mouth.y+=dy;}
+    const G=base.clone().addScaledVector(d,B2.at*B2.h),out=new V3(-Math.cos(th),Math.sin(th),0);
+    const palmR=G.clone().addScaledVector(out,B2.r+.012),wr=palmR.clone().add(new V3(0,0,-.055));
+    const palmL=new V3(R.x+V.r+.016,top+V.h*.45+.05,R.z),wl=palmL.clone().add(new V3(0,0,-.055));
+    return {wl:[wl.x,wl.y,wl.z],wr:[wr.x,wr.y,wr.z],d,out,V,B:B2};}
   const stream=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0045,1,8),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.8,roughness:.1,emissive:0x111111}));stream.visible=false;scene.add(stream);
   let pourLiq=null;
   const bsp=vrm.blendShapeProxy,setBS=(k,v)=>{if(bsp)bsp.setValue(E[k],v);};
@@ -3710,7 +3767,11 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
             if(o.char==='miya'){if(r<.45&&canTour)o.tour();else if(r<.65)o.patrol();else o.roam();}else if(r<.18)o.wander();else if(r<.36)o.patrol();else if(r<.72&&canTour)o.tour();else o.work();nextWander=o.char==='miya'?rand(2,5):rand(3,7);}}
         else plan([{t:'walk',to:P.home.clone()},{t:'turn',yaw:P.yaw}]);
       }
-      if(!act&&queue.length){act=queue.shift();act.e=0;}
+      if(!act&&queue.length){act=queue.shift();act.e=0;
+        if(act.t==='walk'&&!act.nav){act.nav=true;const pts=navPath(g.position.clone(),act.to); // route around the furniture
+          if(pts&&pts.length){const fin=act,sitNext=queue[0]&&(queue[0].t==='sit'||(queue[0].t==='turn'&&queue[1]&&queue[1].t==='sit'))||fin.sit;
+            if(pts.goalBlocked&&!sitNext){fin.to=pts.pop().clone();} // a work spot inside furniture: stop right next to it instead of walking into it
+            if(pts.length){queue.unshift(fin);act={t:'walk',to:pts[0],e:0,nav:true};for(let i=pts.length-1;i>=1;i--)queue.unshift({t:'walk',to:pts[i],nav:true});}}}}
       walking=0;lookAtPt=null;staying=false;let stepDist=0,turnAmt=0;
       if(act){act.e+=dt;const a=act;let done=false;
         if(a.t==='walk'){tmp.copy(a.to).sub(g.position);tmp.y=0;const dist=tmp.length();
@@ -3838,9 +3899,8 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           wl=[.06+(tx-.06)*k2,1.0+(ty-1.0)*k2,.32+(tz-.32)*k2];wr=[-.14,Math.min(.99,ty+.02),.32];}
         else if(workKind==='polish'){wr=[-.08,1.03,.25];wl=[.0+Math.cos(wt*1.5)*.022,1.21+Math.sin(wt*1.5)*.015,.27];}
         else if(workKind==='machine'){const ph=(t*.6)%1,rc=ph<.6?Math.sin(ph/.6*Math.PI):0;wr=[-.06,1.18+rc*.03,.3+rc*.05];wl=[.16,.995,.34];}
-        else if(workKind==='milk'){const w=Math.sin(t*3.2)*.012;wl=[.05,1.03,.3];wr=[-.03+w,1.13,.3];}
+        else if(workKind==='milk'||workKind==='pour'){const pp=pourPose(workKind,o._pt||0);wl=pp.wl;wr=pp.wr;}
         else if(workKind==='kettle'){wl=[.16,.995,.34];wr=[-.04,1.16,.29];}
-        else if(workKind==='pour'){wl=[.05,1.02,.3];wr=[-.02,1.15,.3];}
         else if(workKind==='reach'){const k2=Math.sin(clamp((o._we||0)/(o._wd||1),0,1)*Math.PI);wr=[-.1,1.2+k2*.42,.25+k2*.15];wl=[.18,.82,.04];}
         else{const on=(t%4)<2.6,v=on?Math.sin(t*16)*.035:0;wr=[-.15,1.3+v,.17];wl=[.16,.995,.34];}
         if(wl){dL.lerp(new V3(...wl),k);dR.lerp(new V3(...wr),k);poleKind='side';}}
@@ -3860,8 +3920,10 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         for(let pass=0;pass<3;pass++){let best=null,bd=.002;
           for(const [bn,m] of [[head,.1],[neck,.08],[chest,.14],[spine,.13],[hips,.13],[lLL,.07],[rLL,.07],[lUL,.08],[rUL,.08]]){if(!bn)continue;bn.getWorldPosition(bp);
             for(const Bx of COLLIDE){if(bp.y<Bx.min.y-.02||bp.y>Bx.max.y+.03||bp.x<Bx.min.x-m||bp.x>Bx.max.x+m||bp.z<Bx.min.z-m||bp.z>Bx.max.z+m)continue;
-              const c=[[bp.x-(Bx.min.x-m),-1,0],[(Bx.max.x+m)-bp.x,1,0],[bp.z-(Bx.min.z-m),0,-1],[(Bx.max.z+m)-bp.z,0,1]].sort((a,b)=>a[0]-b[0])[0];if(c[0]>bd){bd=c[0];best=c;}}}
-          if(!best)break;const d=Math.min(best[0],.5);g.position.x+=best[1]*d;g.position.z+=best[2]*d;o._bpush.x+=best[1]*d;o._bpush.z+=best[2]*d;g.updateMatrixWorld(true);}}
+              // push only toward the side her feet stand on (never across the counter to the far side)
+              const rp=g.position.clone().sub(o._bpush),c=rp.x<Bx.min.x?[bp.x-(Bx.min.x-m),-1,0]:rp.x>Bx.max.x?[(Bx.max.x+m)-bp.x,1,0]:rp.z<Bx.min.z?[bp.z-(Bx.min.z-m),0,-1]:rp.z>Bx.max.z?[(Bx.max.z+m)-bp.z,0,1]:null;
+              if(c&&c[0]>bd){bd=c[0];best=c;}}}
+          if(!best)break;const d=Math.min(best[0],.25-Math.hypot(o._bpush.x,o._bpush.z));if(d<=0)break;g.position.x+=best[1]*d;g.position.z+=best[2]*d;o._bpush.x+=best[1]*d;o._bpush.z+=best[2]*d;g.updateMatrixWorld(true);}}
       g.updateMatrixWorld(true);
       for(const [UA,LA,REST,cur,pole] of [[lUA,lLA,REST_L,curL,curPL],[rUA,rLA,REST_R,curR,curPR]]){
         const tW=pushOutOfCounters(cur.clone().applyMatrix4(g.matrixWorld),.075,.035); // wrist + fingers stay above / in front of the counter
@@ -3877,10 +3939,12 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       const lOnTop=!!(lH&&Math.abs(lH.getWorldPosition(va).y-(P.home.y+.98))<.06)&&sitK<.3;
       const clothFlat=(cloJob&&(workKind==='wipe'||workKind==='wipelow'||workKind==='wall'))||(clothVis&&!cloJob&&lOnTop&&workKind!=='fetch');
       hGlass.visible=workKind==='polish'&&wkOn;hShaker.visible=workKind==='shake'&&wkOn;
-      hPitcher.visible=wkOn&&workKind==='milk';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&(workKind==='pour'||(workKind==='reach'&&prog>.5));
+      const pouring=wkOn&&(workKind==='pour'||workKind==='milk');o._pt=pouring?clamp((prog-.12)/.2,0,1)*clamp((.95-prog)/.15,0,1)*clamp((workK-.6)/.35,0,1):0; // tilt only once the arm has arrived
+      hPitcher.visible=false;pPitcher.visible=wkOn&&workKind==='milk';pBottle.visible=wkOn&&workKind==='pour';hKettle.visible=wkOn&&workKind==='kettle';hBottle.visible=wkOn&&workKind==='reach'&&prog>.5;
       const fetchShow=workKind==='fetch'&&prog>.5?o._fetch:null;
       lCup.visible=(wkOn&&workKind==='milk')||o._carry==='cup'||fetchShow==='cup';lGlass.visible=(wkOn&&workKind==='pour')||o._carry==='glass'||fetchShow==='glass';
-      const holdL=lCup.visible||lGlass.visible,holdR=hGlass.visible||hShaker.visible||hPitcher.visible||hKettle.visible||hBottle.visible;
+      const holdL=lCup.visible||lGlass.visible,holdR=hGlass.visible||hShaker.visible||pPitcher.visible||pBottle.visible||hKettle.visible||hBottle.visible;
+      const gL=lCup.visible?GRIP.cup:lGlass.visible?GRIP.glass:null,gR=pBottle.visible?GRIP.bottle:pPitcher.visible?GRIP.pitcher:hGlass.visible?GRIP.glass:null;
       const event=lapK>.01||o._kiss!=null||kissK>.01,seatedHands=sitK>.5&&(sitPose==='table'||sitPose==='lean')&&!event;
       const DOWN=new V3(0,-1,0),lwv=new V3(fwd.z,0,-fwd.x),inL=lwv.clone().negate(),inR=lwv.clone(),topY=P.home.y+.97;
       const low=(H,LA)=>H&&LA&&H.getWorldPosition(va).y<Math.min(LA.getWorldPosition(vb).y-.02,topY-.1);
@@ -3891,8 +3955,9 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
         if(seatedHands){sL={p:DOWN,fy:-.03,c:.6};sR=leanK>.5?null:{p:DOWN,fy:-.03,c:.6};}                 // beside you: loose fists, backs up, on the counter top
         else if(clothFlat){sL={p:DOWN,fy:-.02,c:.05};}                                                          // wiping: flat open hand on the towel
         else if(workKind==='polish'&&wkOn){sL={p:inL.clone().addScaledVector(fwd,.35).normalize(),fy:null,c:.85};sR={p:inR.clone(),fy:.05,c:1};} // towel in the left fist, glass upright in the right
-        if(!sL&&holdL)sL={p:inL.clone().setY(-.1).normalize(),fy:-.08,c:1};                                     // a cup / glass: palm against its side, fingers around it
-        if(!sR&&holdR)sR={p:inR.clone().setY(-.1).normalize(),fy:-.05,c:1};                                     // bottle / pitcher / kettle / shaker
+        if(!sL&&holdL)sL={p:inL.clone(),fy:0,c:gL?gL.c:.85,g:gL};                                                // a cup / glass: palm upright against its side, fingers level and wrapped around it
+        if(pouring){const pp=pourPose(workKind,o._pt),q=g.getWorldQuaternion(new THREE.Quaternion());sR={p:pp.out.clone().negate().applyQuaternion(q),fy:0,c:gR.c,g:gR};} // palm on the bottle's upper side
+        else if(!sR&&holdR)sR={p:inR.clone(),fy:0,c:gR?gR.c:.85,g:gR};
         if(!sL&&workKind!=='fetch'&&onTop(lH))sL={p:DOWN,fy:0,c:.3};                              // a hand resting on the counter top: flat, fingers level (not hanging over the edge)
         if(!sR&&workKind!=='fetch'&&onTop(rH))sR={p:DOWN,fy:0,c:.3};
         if(!sL&&workKind!=='fetch'&&sitK<.3&&low(lH,lLA))sL=thigh(inL);                                          // arms down: palms to the thighs, lightly closed
@@ -3904,24 +3969,47 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
       if(sL)orientHand('left',lLA,sL.p,sL.fy);if(sR)orientHand('right',rLA,sR.p,sR.fy);
       const dc=(poseDef===ARM_POSES.front||poseDef===ARM_POSES.back||poseDef===ARM_POSES.lap)?.55:workKind?.5:.45;
       const cL=sL?sL.c:dc,cR=sR?sR.c:dc;
-      for(const f of fingers){const c0=f.s>0?cL:cR,hold=f.s>0?holdL:holdR,c=f.th&&hold?.5:c0;
-        if(f.th){ // thumb poses fitted on the model (left hand; mirrored for the right): open hand = thumb beside the index finger, relaxed = in front of it on the palm side, fist = over the curled fingers
+      for(const f of fingers){const c0=f.s>0?cL:cR,hold=f.s>0?holdL:holdR,gg=sL&&f.s>0?sL.g:sR&&f.s<0?sR.g:null,c=c0;
+        if(f.th&&gg){const q=gg.th,k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
+        else if(f.th){ // thumb poses fitted on the model (left hand; mirrored for the right): open hand = thumb beside the index finger, relaxed = in front of it on the palm side, fist = over the curled fingers
           const q=c<.2?[-1.5,.9,-.9,.6]:c<.75?[1.2,.6,.3,.6]:[0,.6,.3,.6],k=f.seg==='Proximal'?1:q[3];f.n.rotation.set(q[0]*k,f.s*q[1]*k,f.s*q[2]*k);}
-        else f.n.rotation.z=f.s*c0*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);} // flexion (toward the palm): +z on the left hand, -z on the right
+        else{const fm=gg&&gg.taper?(/Ring/.test(f.n.name)?1-.2*gg.taper:/Little/.test(f.n.name)?1-.38*gg.taper:1):1;f.n.rotation.z=f.s*c0*fm*(f.seg==='Distal'?.75:f.seg==='Intermediate'?1.15:1);}} // around a vessel the ring / little fingers reach the narrower lower part, so they curl less // flexion (toward the palm): +z on the left hand, -z on the right
       cloth.visible=clothVis&&clothFlat;clothH.visible=clothVis&&!clothFlat;
       { // held things sit against the palm, inside the curled fingers (cups upright)
         g.updateMatrixWorld(true);const fr={},up=new V3(0,1,0);
         const gripUp=(m,sd,r,h)=>{if(!m.visible||!palm(sd,fr))return;const nh=Math.hypot(fr.n.x,fr.n.z),nv=Math.abs(fr.n.y);
           const cen=fr.c.clone().addScaledVector(fr.n,r*nh+h*.5*nv+.01).addScaledVector(fr.f,.012);m.position.copy(cen).addScaledVector(up,-h*.5);m.quaternion.setFromAxisAngle(up,bodyYaw);};
-        gripUp(lCup,'left',.042,.072);gripUp(lGlass,'left',.032,.09);gripUp(hGlass,'right',.032,.09);
+        const grip=(m,sd,G2,onCounter)=>{if(!m.visible||!palm(sd,fr))return;const n2=fr.n.clone();n2.y=0;if(n2.lengthSq()<1e-6)return;n2.normalize();
+          const cen=fr.c.clone().addScaledVector(n2,G2.r+.016).addScaledVector(fr.f,.004);m.position.copy(cen);m.position.y=onCounter?P.home.y+.97:fr.c.y-G2.h*.6;m.quaternion.setFromAxisAngle(up,bodyYaw);};
+        grip(lCup,'left',GRIP.cup,pouring);grip(lGlass,'left',GRIP.glass,pouring);grip(hGlass,'right',GRIP.glass,false);
+        // thumb on an upright cup / glass: try a few poses each frame and keep the one whose tip rests on the back of the vessel
+        // (opposite the fingertips, at the height of the index finger) without entering it or hovering over its mouth
+        const THC=[];for(const rx of [-1.6,-.9,-.2,.5,1.2])for(const ry of [-1.2,-.6,0,.6,1.2])for(const rz of [-1.4,-.7,0,.7,1.4])THC.push([rx,ry,rz]);
+        const thumbFit=(sd,m,rr,hh)=>{if(!m.visible||!palm(sd,fr))return;const T=fingers.filter(f=>f.th&&(f.s>0)===(sd==='left'));if(T.length<3)return;const s2=sd==='left'?1:-1;
+          const fh=fr.f.clone();fh.y=0;const nh=fr.n.clone();nh.y=0;if(fh.lengthSq()<1e-6||nh.lengthSq()<1e-6)return;fh.normalize();nh.normalize();
+          const idx=PALM[sd].i.getWorldPosition(new V3()),dir=fh.clone().negate().addScaledVector(nh,.6).normalize();
+          const tgt=new V3(m.position.x,Math.min(idx.y-.012,m.position.y+hh-.012),m.position.z).addScaledVector(dir,rr+.004);let best=null,bc=1e9;
+          for(const c of THC){T.forEach(f=>{const k=f.seg==='Proximal'?1:.9;f.n.rotation.set(c[0]*k,s2*c[1]*k,s2*c[2]*k);});T[0].n.updateMatrixWorld(true);
+            const p1=T[1].n.getWorldPosition(new V3()),p2=T[2].n.getWorldPosition(new V3()),tip=p2.clone().multiplyScalar(2).sub(p1);let cost=tip.distanceTo(tgt);
+            for(const q of [p1,p2,tip]){const y2=q.y-m.position.y,dd=Math.hypot(q.x-m.position.x,q.z-m.position.z);if(y2>-.005&&y2<hh+.08&&dd<rr+.006)cost+=3*(rr+.006-dd)+.05;}
+            {const yt=tip.y-m.position.y-hh;if(yt>0)cost+=yt*2;} // never sticking up above the rim
+            if(cost<bc){bc=cost;best=c;}}
+          T.forEach(f=>{const k=f.seg==='Proximal'?1:.9;f.n.rotation.set(best[0]*k,s2*best[1]*k,s2*best[2]*k);});T[0].n.updateMatrixWorld(true);};
+        thumbFit('left',lCup,.044,.085);thumbFit('left',lGlass,.037,.106);thumbFit('right',hGlass,.033,.09);
+        o._mouth=null;
+        if(pouring&&palm('right',fr)){const pp=pourPose(workKind,o._pt),q=g.getWorldQuaternion(new THREE.Quaternion()),d=pp.d.clone().applyQuaternion(q),B2=pp.B,obj=workKind==='pour'?pBottle:pPitcher;
+          const axis=fr.c.clone().addScaledVector(fr.n,B2.r+.012),base=axis.clone().addScaledVector(d,-B2.at*B2.h);if(base.y<P.home.y+.975)base.y=P.home.y+.975;
+          obj.position.copy(base);obj.quaternion.setFromUnitVectors(up,d);o._mouth=base.clone().addScaledVector(d,B2.h);}
         if(clothVis&&palm('left',fr)){
           if(clothFlat){const X=fr.a.clone(),Y=fr.n.clone().negate(),Z=fr.f.clone();Z.addScaledVector(Y,-Z.dot(Y)).normalize();X.crossVectors(Y,Z).normalize();
             cloth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));cloth.position.copy(fr.c).addScaledVector(fr.n,.011).addScaledVector(fr.f,.035);}
           else{const X=fr.a.clone();X.y=0;if(X.lengthSq()<1e-6)X.set(1,0,0);X.normalize();const Y=new V3(0,1,0),Z=new V3().crossVectors(X,Y);
             clothH.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));clothH.position.copy(fr.c).addScaledVector(fr.n,.022).addScaledVector(fr.f,.015).add(new V3(0,.02,0));}}}
       const pourTilt=(workKind==='milk'||workKind==='kettle'||workKind==='pour')?Math.min(1,prog*4)*Math.min(1,(1-prog)*5):0;
-      if(rH&&pourTilt>0)rH.rotation.x+=-.9*pourTilt;
-      if(pourTilt>.6&&pourLiq!=null&&rH){rH.getWorldPosition(va);va.addScaledVector(fwd,.06);va.y-=.02;const bottom=P.home.y+(workKind==='kettle'?1.0:1.06);
+      if(rH&&pourTilt>0&&workKind==='kettle')rH.rotation.x+=-.9*pourTilt;
+      if(o._mouth&&o._pt>.75&&pourLiq!=null){va.copy(o._mouth);const rv=workKind==='pour'?lGlass:lCup,bottom=rv.position.y+(workKind==='pour'?.03:.04);if(Math.hypot(va.x-rv.position.x,va.z-rv.position.z)>.05)va.set(1e5,0,0);
+        const L2=Math.max(.02,va.y-bottom);stream.position.set(va.x,bottom+L2/2,va.z);stream.scale.set(1,L2,1);stream.material.color.setHex(pourLiq);stream.visible=va.x<1e4;}
+      else if(pourTilt>.6&&pourLiq!=null&&rH&&workKind==='kettle'){rH.getWorldPosition(va);va.addScaledVector(fwd,.06);va.y-=.02;const bottom=P.home.y+1.0;
         const L2=Math.max(.02,va.y-bottom);stream.position.set(va.x,bottom+L2/2,va.z);stream.scale.set(1,L2,1);stream.material.color.setHex(pourLiq);stream.visible=true;}
       else stream.visible=false;
       // ---- face
