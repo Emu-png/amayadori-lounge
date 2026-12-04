@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04j</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04k</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -175,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04j</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04k</div>
   </div>
 </section>
 
@@ -2823,10 +2823,12 @@ function tick(){
     camera.fov=2*Math.atan(Math.tan(29*Math.PI/180)*.22/(.22+back))*180/Math.PI;camera.updateProjectionMatrix();KISSCAM.fovSet=true;}
   else if(KISSCAM.fovSet){camera.fov=58;camera.updateProjectionMatrix();KISSCAM.fovSet=false;}
   updateGrade(dt,xr);
+  if(PEDS.length){const vc=xr?renderer.xr.getCamera():camera;_pedM.multiplyMatrices(vc.projectionMatrix,vc.matrixWorldInverse);_pedF.setFromProjectionMatrix(_pedM);
+    for(const p of PEDS){_pedS.center.copy(p.g.position);_pedS.center.y+=.9;p.g.visible=!PERF.noPeds&&_pedF.intersectsSphere(_pedS);}} // generous 3 m sphere: never pops at the edge
   const tR=performance.now();
   if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}
   else{const u0=performance.now();scene.updateMatrixWorld();const u1=performance.now();const au=scene.autoUpdate;scene.autoUpdate=false;PERF.dAcc=0; // positions first (timed), then the render itself
-    const hid=[];if(SB.vrLite&&PERF.fzSkip!==false)for(const f of SB.frozen)if(f.on&&f.top.visible&&f.top.children.length===f.nodes[0][4]){f.top.visible=false;hid.push(f.top);} // VR: frozen groups draw only through the batches, so the visibility pass skips them
+    const hid=[];if(SB.vrLite&&PERF.fzSkip!==false)for(const f of SB.frozen)if(f.on&&f.draws&&f.top.visible&&f.top.children.length===f.nodes[0][4]){f.top.visible=false;hid.push(f.top);} // VR: frozen groups draw only through the batches, so the visibility pass skips them
     renderer.render(scene,camera);for(const o of hid)o.visible=true;scene.autoUpdate=au;camLocalFix();const u2=performance.now();
     PERF.um+=((u1-u0)-PERF.um)*.05;PERF.dr+=(PERF.dAcc-PERF.dr)*.05;PERF.cu+=((u2-u1-PERF.dAcc)-PERF.cu)*.05;}
   const tE=performance.now();PERF.cpu+=((tR-PERF.t0)-PERF.cpu)*.05;PERF.rd+=((tE-tR)-PERF.rd)*.05; // ms: game logic / handing the picture to the GPU
@@ -3222,10 +3224,11 @@ function setupPeds(gltf){
     inst.traverse(o=>{if(o.isMesh)o.material=PED_MAT;});
     const g=new THREE.Group();g.add(inst);const side=Math.random()<.5?1:-1,dir=Math.random()<.5?-1:1,s=.94+Math.random()*.12;inst.scale.setScalar(s);
     g.position.set(side*rand(6.15,7.45),.12,rand(-60,60));g.rotation.y=(dir>0)===(T.facing>0)?0:Math.PI;scene.add(g);
+    g.updateMatrixWorld=function(force){if(!this.visible){this.userData.stale=true;return;}THREE.Object3D.prototype.updateMatrixWorld.call(this,force||this.userData.stale);this.userData.stale=false;}; // hidden (off screen): no bone matrices
     PEDS.push({g,B,T,dir,speed:rand(1.0,1.45),phase:rand(0,6.28)});}
   windowSilhouettes(tpls);
 }
-const _pq=new THREE.Quaternion();
+const _pq=new THREE.Quaternion(),_pedF=new THREE.Frustum(),_pedM=new THREE.Matrix4(),_pedS=new THREE.Sphere(new V3(),3);
 function updatePeds(dt){if(!PEDS.length||PERF.noPeds)return;const cz=camera.getWorldPosition(_v3).z;
   for(const p of PEDS){p.g.position.z+=p.dir*p.speed*dt;if(p.g.position.z>60)p.g.position.z=-60;if(p.g.position.z<-60)p.g.position.z=60;
     if(Math.abs(p.g.position.z-cz)>55)continue; // far away: keep walking, skip the pose
@@ -4216,15 +4219,19 @@ function sbBuildAll(){const _s=new THREE.Sphere();SB.why={};const why=k=>SB.why[
 // The sweep below compares their local transforms; if anything is moved, that whole subtree goes back to normal updating.
 SB.frozen=[];SB.fi=0;
 function sbFreeze(){const batched=new Set(SB.items.filter(it=>it.live).map(it=>it.o)),spr=new Set(SPB.items.filter(it=>it.live).map(it=>it.o));
-  for(const top of scene.children){if(top.isLight||top.isCamera||top===rig||top.userData.sbBatch||robots.some(r=>r&&r.g===top))continue;let ok=true,n=0;
-    top.traverse(o=>{if(!ok)return;if(o.isMesh||o.isSprite||o.isLine||o.isPoints){if(o.userData.isOutline)return;if(!batched.has(o)&&!spr.has(o))ok=false;n++;}else if(o.isLight||o.isCamera||o.isBone)ok=false;});
-    if(!ok||!n)continue;const nodes=[];top.traverse(o=>{nodes.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone(),o.children.length]);o.updateMatrix();o.matrixAutoUpdate=false;});const f={top,nodes,on:true};SB.frozen.push(f);
+  // Every top-level group that holds no light, camera or skeleton gets its matrices frozen (the per-frame matrix pass skips it).
+  // Groups whose every mesh/sprite is drawn by a merged batch are also skipped by the visibility pass in VR (f.draws).
+  for(const top of scene.children){if(top.isLight||top.isCamera||top===rig||top.userData.sbBatch||top.userData.sbFz||robots.some(r=>r&&r.g===top))continue;let ok=true,still=true,manual=false,n=0;
+    top.traverse(o=>{if(!still)return;if(o.isLight||o.isCamera||o.isBone||o.isSkinnedMesh){still=false;return;}if(!o.matrixAutoUpdate)manual=true;
+      if(o.isMesh||o.isSprite||o.isLine||o.isPoints){if(o.userData.isOutline)return;if(!batched.has(o)&&!spr.has(o))ok=false;n++;}});
+    if(!still||!n||(!ok&&manual))continue; // (a drawn group with hand-set matrices is left alone: its code may update matrix directly)
+    const nodes=[];top.traverse(o=>{nodes.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone(),o.children.length,o.matrixAutoUpdate]);o.updateMatrix();o.matrixAutoUpdate=false;});const f={top,nodes,on:true,draws:ok};SB.frozen.push(f);
     // while frozen, the per-frame matrix pass skips the whole group (nothing in it moves; the sweep below notices if something does)
     top.userData.sbFz=f;top.updateMatrixWorld=function(force){if(f.on&&!force)return;THREE.Object3D.prototype.updateMatrixWorld.call(this,force);};}
   scene.updateMatrixWorld(true);scene.matrixAutoUpdate=false;scene.updateMatrix();}
 function sbFrozenSweep(){const F=SB.frozen;if(!F.length)return;let budget=400;for(let c=0;c<F.length&&budget>0;c++){const f=F[SB.fi=(SB.fi+1)%F.length];if(!f.on)continue;budget-=f.nodes.length;
     for(const [o,p,q,sc,cn] of f.nodes){if(!o.position.equals(p)||!o.quaternion.equals(q)||!o.scale.equals(sc)||o.parent==null||o.children.length!==cn){sbUnfreeze(f);break;}}}}
-function sbUnfreeze(f){if(!f||!f.on)return;f.on=false;for(const [o2] of f.nodes)o2.matrixAutoUpdate=true;f.top.updateMatrixWorld(true);}
+function sbUnfreeze(f){if(!f||!f.on)return;f.on=false;for(const n of f.nodes)n[0].matrixAutoUpdate=n[5]!==false;f.top.updateMatrixWorld(true);}
 function sbTopOf(o){while(o.parent&&o.parent!==scene)o=o.parent;return o;}
 // ---- sprite batch: every static glow sprite (lamp halos, bulbs) of one texture is drawn as a single billboard mesh
 const SPB={items:[],groups:new Map(),ci:0};
