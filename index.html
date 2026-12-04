@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04g</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04h</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -175,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04g</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04h</div>
   </div>
 </section>
 
@@ -4299,7 +4299,14 @@ function sbTick(){const now=performance.now();
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
   SB.ci=(SB.ci+per)%N;spbSweep();sbFrozenSweep();}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
-function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();lodApply(on&&PERF.lod);}
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();lodApply(on&&PERF.lod);glassVR(on);}
+// VR: refracting glass (transmission) makes three.js draw every opaque object a second time, into an extra picture, for each eye.
+// In VR those glasses become plain see-through glass instead (same tint and reflections, no bending of what is behind them).
+const GLASSVR={on:false,list:[]};
+function glassVR(on){if(GLASSVR.on===on)return;GLASSVR.on=on;
+  if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.isMeshPhysicalMaterial||!(m.transmission>0))continue;seen.add(m);
+      GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.14;m.needsUpdate=true;}});}
+  else{for(const [m,t,tr,op] of GLASSVR.list){m.transmission=t;m.transparent=tr;m.opacity=op;m.needsUpdate=true;}GLASSVR.list=[];}}
 // VR: round props (bottles, glasses, cups, balls, rings, pipes) swap to coarser copies of their own shape; leaving VR puts the originals back.
 // Only meshes that draw themselves are swapped (merged batches keep theirs). A geometry that was moved/bent after it was made is left alone.
 const LOD={on:false,cache:new Map(),swapped:[]};
