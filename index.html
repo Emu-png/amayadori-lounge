@@ -1853,6 +1853,7 @@ const PT={on:false}; // desk window (passthrough) in the VR visit
 // (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
 // mode 'auto' = the guard may step down by itself; 0 / 1 / 2 = fixed by hand on the test panel (nothing changes automatically then)
 const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1)};
+{const b=document.getElementById('dbgPfRes');if(b)b.textContent='解像度：'+Math.round(PERF.res*100)+'%';}
 function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:(lv>=2?3:5);if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
 function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
   if(PERF.mode!=='auto')return;
