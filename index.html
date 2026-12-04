@@ -100,12 +100,12 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04h</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04i</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
   <div class="grp"><button type="button" data-dbg="pf_res" class="wide" id="dbgPfRes">解像度：100%</button></div>
-  <div class="grp"><button type="button" data-dbg="pf_fov" id="dbgPfFov">周辺を粗く：強</button><button type="button" data-dbg="pf_lod" id="dbgPfLod">丸い物：VRで粗く</button></div>
+  <div class="grp"><button type="button" data-dbg="pf_fov" id="dbgPfFov">周辺を粗く：強</button><button type="button" data-dbg="pf_lod" id="dbgPfLod">丸い物：VRで粗く</button><button type="button" data-dbg="pf_bump" id="dbgPfBump">木目の凹凸：VRで消す</button></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
   <div class="grp">
@@ -175,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04h</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04i</div>
   </div>
 </section>
 
@@ -1866,11 +1866,12 @@ const PT={on:false}; // desk window (passthrough) in the VR visit
 // VR frame-rate guard: measures real frame times; if the headset can't keep up for a while, it steps the cost down
 // (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
 // mode 'auto' = the guard may step down by itself; 0 / 1 / 2 = fixed by hand on the test panel (nothing changes automatically then)
-const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1),fov:+(localStorage.getItem('al_xrfov')??1),lod:localStorage.getItem('al_xrlod')!=='0'};
+const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1),fov:+(localStorage.getItem('al_xrfov')??1),lod:localStorage.getItem('al_xrlod')!=='0',bumpVR:localStorage.getItem('al_xrbump')==='1',tg:0,tp:0,um:0,dr:0,cu:0,dAcc:0};
 {const b=document.getElementById('dbgPfRes');if(b)b.textContent='解像度：'+Math.round(PERF.res*100)+'%';}
 const FOV_NAME={1:'強',0.5:'中',0:'なし'};
-{const b=document.getElementById('dbgPfFov');if(b)b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];const c=document.getElementById('dbgPfLod');if(c)c.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');}
+{const b=document.getElementById('dbgPfFov');if(b)b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];const c=document.getElementById('dbgPfLod');if(c)c.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');const d=document.getElementById('dbgPfBump');if(d)d.textContent='木目の凹凸：'+(PERF.bumpVR?'そのまま':'VRで消す');}
 // fixed foveation: the edges of each eye's view are drawn at lower resolution (the centre stays sharp); the cheapest big saving on Quest
+{const _rbd=renderer.renderBufferDirect;renderer.renderBufferDirect=function(){const a=performance.now();const r=_rbd.apply(this,arguments);PERF.dAcc+=performance.now()-a;return r;};}
 renderer.xr.addEventListener('sessionstart',()=>{try{renderer.xr.setFoveation(PERF.fov);}catch(e){}});
 function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:5; /* the lamps that light the girls are never dropped, at any level */if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
 function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
@@ -1910,8 +1911,8 @@ menuMini.mesh.visible=false;scene.add(menuMini.mesh);
 const dbgVR=new THREE.Group();dbgVR.visible=false;scene.add(dbgVR);const dbgVRBtns=[];
 {const doms=[...document.querySelectorAll('#debug button[data-dbg]')],cols=3,rows=Math.ceil(doms.length/cols);
  const ver=(document.querySelector('#debug div')||{}).textContent||'';
- const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver+'　'+Math.round(PERF.fps)+'fps　描画'+(renderer.info.render.calls)+'　軽量化Lv'+PERF.level+(PERF.mode==='auto'?'(自動)':'(固定)'),H*.4,H*.32,H*.3,600,'#ffffff');const st='処理'+PERF.cpu.toFixed(1)+'ms　描画'+PERF.rd.toFixed(1)+'ms　1枚'+(PERF.ema*1000).toFixed(0)+'ms　三角形'+Math.round(renderer.info.render.triangles/1e4)+'万　解像度'+Math.round((renderer.xr.isPresenting?PERF.resNow||1:PERF.res)*100)+'%';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
- top.mesh.position.set(0,.13,0);dbgVR.add(top.mesh);dbgVRBtns.push(top);
+ const top=makeButton(.66,.085,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver+'　'+Math.round(PERF.fps)+'fps　描画'+(renderer.info.render.calls)+'　軽量化Lv'+PERF.level+(PERF.mode==='auto'?'(自動)':'(固定)'),H*.4,H*.24,H*.21,600,'#ffffff');const f1=v=>v.toFixed(1);glassText(g,'内訳　女の子'+f1(PERF.tg)+'　外の人'+f1(PERF.tp)+'　その他'+f1(Math.max(0,PERF.cpu-PERF.tg-PERF.tp))+'　｜　位置'+f1(PERF.um)+'　判定'+f1(PERF.cu)+'　命令'+f1(PERF.dr)+' ms',H*.4,H*.8,H*.15,500,'rgba(255,214,150,.95)');const st='処理'+PERF.cpu.toFixed(1)+'ms　描画'+PERF.rd.toFixed(1)+'ms　1枚'+(PERF.ema*1000).toFixed(0)+'ms　三角形'+Math.round(renderer.info.render.triangles/1e4)+'万　解像度'+Math.round((renderer.xr.isPresenting?PERF.resNow||1:PERF.res)*100)+'%';glassText(g,st.slice(0,60),H*.4,H*.52,H*.16,500,'rgba(235,238,250,.8)');},null);
+ top.mesh.position.set(0,.1425,0);dbgVR.add(top.mesh);dbgVRBtns.push(top);
  doms.forEach((d,i)=>{const b=makeButton(.215,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffb627');let t=d.textContent.trim();g.font=`600 ${H*.34}px ${JPFONT}`;while(g.measureText(t).width>W-H*.6&&t.length>2)t=t.slice(0,-1);glassText(g,t,W/2,H/2,H*.34,600,'#ffffff','center');},
    ()=>{d.click();setTimeout(()=>dbgVRBtns.forEach(x=>x.redraw()),120);});
    b.mesh.position.set(((i%cols)-1)*.225,.07-Math.floor(i/cols)*.056,0);dbgVR.add(b.mesh);dbgVRBtns.push(b);});
@@ -2716,6 +2717,7 @@ $('menuToggle').addEventListener('click',()=>toggleMenu());
    if(k==='pf_peds'){PERF.noPeds=!PERF.noPeds;for(const p of PEDS)p.g.visible=!PERF.noPeds;b.textContent=PERF.noPeds?'外の人を戻す':'外の人を消す';return;}
    if(k==='pf_fov'){const order=[1,.5,0],i=order.indexOf(PERF.fov);PERF.fov=order[(i+1)%order.length];localStorage.setItem('al_xrfov',PERF.fov);try{renderer.xr.setFoveation(PERF.fov);}catch(e){}
      b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];return;}
+   if(k==='pf_bump'){PERF.bumpVR=!PERF.bumpVR;localStorage.setItem('al_xrbump',PERF.bumpVR?'1':'0');bumpVR(SB.vrLite&&!PERF.bumpVR);b.textContent='木目の凹凸：'+(PERF.bumpVR?'そのまま':'VRで消す');return;}
    if(k==='pf_lod'){PERF.lod=!PERF.lod;localStorage.setItem('al_xrlod',PERF.lod?'1':'0');lodApply(SB.vrLite&&PERF.lod);b.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');return;}
    if(k==='pf_res'){const order=[1,.75,.5],i=order.indexOf(PERF.res);PERF.res=order[(i+1)%order.length];localStorage.setItem('al_xrres',PERF.res);
      b.textContent='解像度：'+Math.round(PERF.res*100)+'%'+(renderer.xr.isPresenting?'（VRに入り直すと反映）':'');return;}
@@ -2781,14 +2783,14 @@ function tick(){
     rp[k+1]+=32;rp[k+4]+=32;holeFix(i);}}rainGeo.attributes.position.needsUpdate=true;}
   updateSplashes(dt);
   for(const c of cars){c.g.position.z+=c.dir*c.speed*dt;if(c.g.position.z>140)c.g.position.z=-140;if(c.g.position.z<-140)c.g.position.z=140;}
-  updatePeds(dt);
+  {const a=performance.now();updatePeds(dt);PERF.tp+=((performance.now()-a)-PERF.tp)*.05;}
   for(const s of signs)if(s.flicker)s.mat.opacity=Math.random()<.03?.2:1;
   warnMat.opacity=(t%2.4)<.35?1:.12;
   holo.rotation.y+=dt*.12;holoRing.rotation.z+=dt*.3;
   bbT+=dt;if(bbT>(xr?.3:.1)){bbT=0;drawBillboard(t);}
   if(space==='cafe'){window.__tickDrops(dt);glassT+=dt;if(glassT>(xr?(PERF.level?.2:.12):.05)){window.__drawGlass(glassT);glassT=0;}}
   const head=new V3();camera.getWorldPosition(head);
-  for(const r of robots){if(!r)continue;if(r.vrm)r.g.visible=r.space===space&&!PERF.noGirls;if(r.space&&r.space!==space)continue;if(PERF.noGirls)continue;r.update(t,dt,head);}
+  {const a=performance.now();for(const r of robots){if(!r)continue;if(r.vrm)r.g.visible=r.space===space&&!PERF.noGirls;if(r.space&&r.space!==space)continue;if(PERF.noGirls)continue;r.update(t,dt,head);}PERF.tg+=((performance.now()-a)-PERF.tg)*.05;}
   faceFillTick(head);
   for(const s of steamSprites){s.userData.ph=(s.userData.ph+dt*.22)%1;const p=s.userData.ph;s.position.set(Math.sin(p*6+t)*.012,(s.userData.y0||.09)+p*.2,Math.cos(p*5+t)*.006);s.scale.setScalar(.03+p*.11);s.material.opacity=Math.sin(p*Math.PI)*.16;}
   for(const f of drinkAnims)f(t,dt);
@@ -2822,7 +2824,10 @@ function tick(){
   else if(KISSCAM.fovSet){camera.fov=58;camera.updateProjectionMatrix();KISSCAM.fovSet=false;}
   updateGrade(dt,xr);
   const tR=performance.now();
-  if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}else{renderer.render(scene,camera);camLocalFix();}
+  if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}
+  else{const u0=performance.now();scene.updateMatrixWorld();const u1=performance.now();const au=scene.autoUpdate;scene.autoUpdate=false;PERF.dAcc=0; // positions first (timed), then the render itself
+    renderer.render(scene,camera);scene.autoUpdate=au;camLocalFix();const u2=performance.now();
+    PERF.um+=((u1-u0)-PERF.um)*.05;PERF.dr+=(PERF.dAcc-PERF.dr)*.05;PERF.cu+=((u2-u1-PERF.dAcc)-PERF.cu)*.05;}
   const tE=performance.now();PERF.cpu+=((tR-PERF.t0)-PERF.cpu)*.05;PERF.rd+=((tE-tR)-PERF.rd)*.05; // ms: game logic / handing the picture to the GPU
 }
 /* ---------- thin dark outlines on everything except her (inverted hull) ---------- */
@@ -4299,9 +4304,15 @@ function sbTick(){const now=performance.now();
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
   SB.ci=(SB.ci+per)%N;spbSweep();sbFrozenSweep();}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
-function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();lodApply(on&&PERF.lod);glassVR(on);}
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();lodApply(on&&PERF.lod);glassVR(on);bumpVR(on&&!PERF.bumpVR);}
 // VR: refracting glass (transmission) makes three.js draw every opaque object a second time, into an extra picture, for each eye.
 // In VR those glasses become plain see-through glass instead (same tint and reflections, no bending of what is behind them).
+// VR: the fine wood-grain relief (bump maps) on glossy surfaces sparkles from frame to frame on a headset (worse in the coarse edge area
+// of foveation), which flickers most visibly through the see-through hands. In VR the relief strength goes to zero (no shader rebuild).
+const BUMPVR={on:false,list:[]};
+function bumpVR(on){if(BUMPVR.on===on)return;BUMPVR.on=on;
+  if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.bumpMap||!m.bumpScale)continue;seen.add(m);BUMPVR.list.push([m,m.bumpScale]);m.bumpScale=0;}});}
+  else{for(const [m,v] of BUMPVR.list)m.bumpScale=v;BUMPVR.list=[];}}
 const GLASSVR={on:false,list:[]};
 function glassVR(on){if(GLASSVR.on===on)return;GLASSVR.on=on;
   if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.isMeshPhysicalMaterial||!(m.transmission>0))continue;seen.add(m);
