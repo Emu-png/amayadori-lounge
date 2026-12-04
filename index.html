@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04c</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04d</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -173,7 +173,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04c</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04d</div>
   </div>
 </section>
 
@@ -2411,7 +2411,7 @@ function withFade(cb){fade={t:0,phase:'out',cb};}
 function applySeat(){
   const sp=SPACES[space],s=sp.seats[seatIdx];
   rig.position.copy(s.pos);rig.rotation.set(0,s.yaw,0);yaw=0;pitch=0;if(!renderer.xr.isPresenting)camera.position.y=s.eye||1.32;else{rig.position.y+=SEATCAL.off;SEATCAL.pending=true;}
-  if(window.__mirror)window.__mirror.visible=space==='cafe';
+  if(window.__mirror)window.__mirror.visible=space==='cafe'&&!renderer.xr.isPresenting; // VR: no window reflection (it re-renders the whole room for each eye)
   scene.environment=ENV[space]||ENV.cafe;
   if(space==='cafe'){hemi.color.setHex(0xffd9b8);hemi.groundColor.setHex(0x2a1a12);hemi.intensity=.07;}else{hemi.color.setHex(0x6a4cff);hemi.groundColor.setHex(0x1a0820);hemi.intensity=.2;}
   hemiBase=hemi.intensity;
@@ -4270,7 +4270,7 @@ function sbTick(){const now=performance.now();
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
   SB.ci=(SB.ci+per)%N;spbSweep();sbFrozenSweep();}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
-function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on;for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
 const SB_LK=5; // (SB_LK_NOW may drop to 3 when the frame-rate guard steps down)
