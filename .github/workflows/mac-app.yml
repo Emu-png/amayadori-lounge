@@ -1,0 +1,50 @@
+name: Mac app
+
+on:
+  push:
+    paths:
+      - 'mac-app/**'
+      - '.github/workflows/mac-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: mac-app
+        run: npm install --no-audit --no-fund
+      - name: Build (Apple silicon + Intel)
+        working-directory: mac-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --universal --publish never
+      - name: Sign for this Mac only (ad hoc) and zip
+        working-directory: mac-app
+        run: |
+          APP="$(ls -d dist/mac-universal/*.app | head -1)"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" AmayadoriShare-mac.zip
+          ls -la AmayadoriShare-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AmayadoriShare-mac
+          path: mac-app/AmayadoriShare-mac.zip
+      - name: Publish as the "mac-app" release (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view mac-app >/dev/null 2>&1; then
+            gh release upload mac-app mac-app/AmayadoriShare-mac.zip --clobber
+          else
+            gh release create mac-app mac-app/AmayadoriShare-mac.zip --title "Amayadori Share (Mac)" --notes "雨宿りラウンジに Mac の画面を映すメニューバーアプリ。ダウンロード: AmayadoriShare-mac.zip"
+          fi

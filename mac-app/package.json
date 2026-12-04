@@ -1,0 +1,32 @@
+{
+  "name": "amayadori-share",
+  "productName": "Amayadori Share",
+  "version": "1.0.0",
+  "description": "Shows this Mac's screen inside Amayadori Lounge on a Quest: look at the Mac, press Connect.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dir --universal --publish never"
+  },
+  "dependencies": {
+    "peerjs": "1.5.4"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "app.amayadori.share",
+    "productName": "Amayadori Share",
+    "files": ["main.js", "preload.js", "renderer.html", "renderer.js", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
+    "mac": {
+      "target": "dir",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    }
+  }
+}

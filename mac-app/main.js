@@ -1,0 +1,127 @@
+// Amayadori Share — menu-bar app. No window: a hidden page does the networking (renderer.js),
+// this side owns the menu-bar icon, the one-time "許可しますか？" dialog and the list of screens.
+const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, dialog, desktopCapturer, screen, systemPreferences, shell, powerSaveBlocker } = require('electron');
+const os = require('os');
+const path = require('path');
+
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+
+let win = null, tray = null, state = { text: '準備中…', sharing: false, two: true, perm: '' }, blocker = -1;
+
+// menu-bar icon: a small monitor, drawn here so the app needs no image files (template image: macOS tints it)
+function icon(filled) {
+  const S = 36, buf = Buffer.alloc(S * S * 4);
+  const px = (x, y) => { const i = (y * S + x) * 4; buf[i] = buf[i + 1] = buf[i + 2] = 0; buf[i + 3] = 255; };
+  const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) px(x, y); };
+  rect(4, 6, 31, 8); rect(4, 23, 31, 25); rect(4, 6, 6, 25); rect(29, 6, 31, 25); // screen frame
+  if (filled) rect(9, 11, 26, 20);
+  rect(16, 26, 19, 29); rect(11, 30, 24, 31); // stand
+  const img = nativeImage.createFromBitmap(buf, { width: S, height: S, scaleFactor: 2 });
+  img.setTemplateImage(true);
+  return img;
+}
+
+function send(c) { if (win && !win.isDestroyed()) win.webContents.send('command', c); }
+
+function buildMenu() {
+  const login = app.getLoginItemSettings().openAtLogin;
+  const items = [
+    { label: state.text, enabled: false },
+    { type: 'separator' },
+    { label: '共有を止める', enabled: !!state.sharing, click: () => send('stop') },
+    { label: '2台目のディスプレイも送る', type: 'checkbox', checked: state.two !== false, click: m => send(m.checked ? 'two-on' : 'two-off') },
+  ];
+  if (state.perm === 'denied') items.push({ label: '画面収録の設定を開く…', click: openScreenSettings });
+  items.push(
+    { type: 'separator' },
+    { label: 'ログイン時に自動で起動', type: 'checkbox', checked: login, click: m => app.setLoginItemSettings({ openAtLogin: m.checked }) },
+    { label: 'ペアリングをすべて解除…', click: unpair },
+    { type: 'separator' },
+    { label: 'Amayadori Share を終了', click: () => { send('stop'); setTimeout(() => app.quit(), 300); } },
+  );
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+  tray.setImage(icon(!!state.sharing));
+  tray.setToolTip('Amayadori Share — ' + state.text);
+}
+
+function openScreenSettings() {
+  shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+}
+
+async function unpair() {
+  app.focus({ steal: true });
+  const r = await dialog.showMessageBox({
+    type: 'warning', buttons: ['解除する', 'やめる'], defaultId: 1, cancelId: 1,
+    message: 'すべての Quest とのペアリングを解除しますか？',
+    detail: '解除すると、もう一度 Quest 側で「Mac とペアリング」を押して許可するまで、この Mac には接続できなくなります。',
+  });
+  if (r.response === 0) send('unpair');
+}
+
+ipcMain.handle('info', () => ({ host: os.hostname() }));
+
+// every screen, the main display first, so the lounge's first screen is the Mac's main screen
+ipcMain.handle('sources', async () => {
+  if (process.platform === 'darwin') {
+    const s = systemPreferences.getMediaAccessStatus('screen');
+    if (s === 'denied' || s === 'restricted') { state.perm = 'denied'; buildMenu(); }
+  }
+  let list = [];
+  try { list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); } catch (e) { list = []; }
+  const primary = String(screen.getPrimaryDisplay().id);
+  list.sort((a, b) => (b.display_id === primary) - (a.display_id === primary));
+  return list.map(s => ({ id: s.id, display: s.display_id, name: s.name }));
+});
+
+let asking = null;
+ipcMain.handle('ask-pair', async (_e, name) => {
+  if (asking) return false;
+  app.focus({ steal: true });
+  asking = dialog.showMessageBox({
+    type: 'question', buttons: ['許可', '許可しない'], defaultId: 0, cancelId: 1,
+    message: `${name || 'Quest'} がこの Mac とつながろうとしています。許可しますか？`,
+    detail: '許可すると、次からは Quest で Mac の方を見て「Connect」を押すだけで、この Mac の画面が映ります。\n心当たりがなければ「許可しない」を選んでください。',
+  });
+  try { const r = await asking; return r.response === 0; } finally { asking = null; }
+});
+
+ipcMain.on('status', (_e, s) => {
+  const was = state.sharing;
+  state = Object.assign(state, s);
+  if (state.sharing && !was && blocker < 0) blocker = powerSaveBlocker.start('prevent-app-suspension');
+  if (!state.sharing && blocker >= 0) { powerSaveBlocker.stop(blocker); blocker = -1; }
+  if (tray) buildMenu();
+});
+
+app.whenReady().then(async () => {
+  if (app.dock) app.dock.hide();
+  tray = new Tray(icon(false));
+  buildMenu();
+  tray.on('click', () => tray.popUpContextMenu());
+  // first launch: start at login from now on (can be turned off in the menu)
+  const first = !require('fs').existsSync(path.join(app.getPath('userData'), 'launched'));
+  if (first) {
+    try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'launched'), '1'); } catch (e) { }
+    app.setLoginItemSettings({ openAtLogin: true });
+    // ask macOS for screen-recording permission now, not in the middle of the first Connect
+    try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { }
+    app.focus({ steal: true });
+    dialog.showMessageBox({
+      type: 'info', buttons: ['OK'],
+      message: 'Amayadori Share を起動しました',
+      detail: 'メニューバー（画面右上）のモニターのアイコンから操作できます。\n\n1. 「画面収録」の許可を求められたら、システム設定で Amayadori Share をオンにしてください（オンにした後、アプリの再起動を求められることがあります）。\n2. Quest で雨宿りラウンジを開き、「Mac とペアリング」を押します。この Mac に確認が出たら「許可」を押してください。\n\nあとは Quest で Mac の方を見ると「Connect」が出ます。',
+    });
+  }
+  win = new BrowserWindow({
+    show: false, width: 320, height: 200,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
+  win.loadFile(path.join(__dirname, 'renderer.html'));
+  win.webContents.on('render-process-gone', () => setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 2000));
+});
+
+app.on('second-instance', () => { if (tray) tray.popUpContextMenu(); });
+app.on('window-all-closed', () => { /* stay in the menu bar */ });

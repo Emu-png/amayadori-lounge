@@ -64,6 +64,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 #aihud{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom,0px));font-size:13px;color:#fff;background:rgba(40,34,56,.5);border-radius:999px;padding:6px 14px;max-width:calc(100vw - 32px)}
 .wslink{all:unset;cursor:pointer;font-size:12px;color:var(--dim);text-decoration:underline;margin-left:8px}
 #arbtn{background:#39ff9e}
+#ltbtn{background:#7ae0ff}
 #lovereset{all:unset;cursor:pointer;font-size:12px;color:var(--dim);text-decoration:underline}
 #lovereset:focus-visible{outline:2px solid var(--amber)}
 #home,#menuToggle{border:0!important;border-radius:999px!important;background:rgba(255,255,255,.14)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
@@ -100,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04k</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04l</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -155,6 +156,8 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="namebox" id="wsbox">
       <label>作業スペース：パソコンの画面をお店に持ち込む</label>
       <div class="row"><button id="wsstart" type="button" class="wsb">パソコンの画面をつなぐ</button><span class="status" id="wsstat"></span></div>
+      <div class="row"><button id="macpair" type="button" class="wsb">Mac とペアリング</button><span class="status" id="macstat"></span></div>
+      <div class="hint" id="machelp">Mac にアプリ「Amayadori Share」（<a href="https://github.com/Emu-png/amayadori-lounge/releases/download/mac-app/AmayadoriShare-mac.zip" target="_blank" rel="noopener" style="color:#ffc27a">ダウンロード</a>）を入れて起動しておくと、コードを入れなくても、VR の中で Mac の方を見て「Connect」を押すだけで Mac の画面が映ります。最初の1回だけ、Mac と同じ Wi-Fi でここの「Mac とペアリング」を押し、Mac に出る確認で「許可」を押してください。</div>
       <div class="row" hidden><label class="wsrem"><input type="checkbox" id="wsremote"> 外出先から使う（留守番モード）</label></div>
       <div class="hint" id="wsremhelp" hidden>パスワード <b id="wspass" class="wscode"></b> <button id="wsnewpass" type="button" class="wslink">作り直す</button><br>出かける前に、パソコンの送信ページで「外出先から見る（留守番モード）」を選び、このパスワードを入力して共有を始めておいてください。お店を開くと自動でつながります。</div>
       <div class="hint" id="wshelp" hidden>パソコンのブラウザで <b id="wsurl" class="wsurl"></b> を開き、接続コード <b id="wscode" class="wscode"></b> を入力してください。つながると、お店の中で「作業モード」を押した席の前に画面が出ます。<button id="wsnew" type="button" class="wslink">コードを作り直す</button></div>
@@ -171,11 +174,12 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     </div>
     <div class="row">
       <button id="arbtn" class="vr" type="button" disabled hidden>作業モードでVRに入る（手元が見える）</button>
+      <button id="ltbtn" class="vr" type="button" disabled hidden>画面だけモード（現実の部屋に Mac の画面だけ）</button>
       <button id="vrbtn" class="vr" type="button" disabled>VRで入る（カフェから）</button>
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04k</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04l</div>
   </div>
 </section>
 
@@ -1863,6 +1867,8 @@ const DRINKS=[
 let musicOn=true,breathOn=false;
 const WORK={on:false,hidePanel:false,t:0,nextServe:0,nextRest:0};
 const PT={on:false}; // desk window (passthrough) in the VR visit
+const LIGHT={on:false,hid:[],placed:false}; // 画面だけモード: passthrough with only the Mac screen(s)
+const MAC={conn:null,ready:false,name:'',wait:false,place:false,next:0,pollT:0,a:0,gaze:false,msg:'',pairing:false}; // the paired Mac (Amayadori Share app)
 // VR frame-rate guard: measures real frame times; if the headset can't keep up for a while, it steps the cost down
 // (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
 // mode 'auto' = the guard may step down by itself; 0 / 1 / 2 = fixed by hand on the test panel (nothing changes automatically then)
@@ -2489,9 +2495,10 @@ const controllers=[0,1].map(i=>{
   c.addEventListener('selectstart',()=>{if(WORK.calib&&!c.userData.hover){wsCalibAt(c);return;}if(wsRayStart(c))return;const b=c.userData.hover;if(b&&b.onSelect){playerActed();audio.chime();b.onSelect();}});
   return c;
 });
+function visDeep(m){for(let o=m;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}return false;} // a button counts only if every group above it is shown too
 function updateVRPointers(){
   ptPanel.visible=WORK.on&&wsHole.visible&&!WORK.calib;
-  const vis=hoverables.filter(m=>m.visible&&m.parent&&m.parent.visible!==false);const used=new Set();
+  const vis=hoverables.filter(visDeep);const used=new Set();
   for(const c of controllers){
     tmpM.identity().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
     const hits=ray.intersectObjects(vis,false);const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
@@ -2512,7 +2519,7 @@ async function setupVR(){
   try{const ok=await navigator.xr.isSessionSupported('immersive-vr');
     if(ok){btn.disabled=false;st.textContent='VRヘッドセットを利用できます。';}
     else st.textContent='VRヘッドセットが見つかりません。PC・スマホで楽しめます。';
-    if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){const a=$('arbtn');a.hidden=false;a.disabled=false;}
+    if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){const a=$('arbtn');a.hidden=false;a.disabled=false;const l=$('ltbtn');l.hidden=false;l.disabled=false;}
   }catch(e){st.textContent='この表示環境ではVRが許可されていません。HTMLファイルを自分のサーバーで開くとVRで入れます。';}
 }
 $('vrbtn').addEventListener('click',async()=>{
@@ -2626,7 +2633,7 @@ function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr
 function wsAnchorNow(){WS_FREE=null;if(window.__wsh)WS2_FREE=null;rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   WS_ANCHOR.p.copy(cp);WS_ANCHOR.yaw=Math.atan2(-f.x,-f.z);WS_ANCHOR.set=true;}
 function wsRecenter(){wsAnchorNow();wsLayout();}
-function wsRefresh(){wsScreenMat.map=WORK.live?wsVTex:wsPhTex;wsScreenMat.needsUpdate=true;if(!WORK.live)wsDrawPh();wsLayout();wsUpdateMenu();}
+function wsRefresh(){if(LIGHT.on)wsGroup.visible=WORK.live;wsScreenMat.map=WORK.live?wsVTex:wsPhTex;wsScreenMat.needsUpdate=true;if(!WORK.live)wsDrawPh();wsLayout();wsUpdateMenu();}
 function wsSetStatus(t){WORK.status=t;if(!WORK.live)wsDrawPh();wsUpdateMenu();}
 function wsUpdateMenu(){const st=$('wsstat');if(st)st.textContent=WORK.status;const h=$('wshelp');if(h)h.hidden=!WORK.peer;}
 wsVideo.addEventListener('resize',wsLayout);wsVideo.addEventListener('loadedmetadata',wsLayout);
@@ -2642,13 +2649,14 @@ async function wsStart(){
   p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
     call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
       const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});
-      if(!WORK.on&&active)toggleWork();});
+      if(!WORK.on&&active)toggleWork();MAC.wait=false;if(MAC.place){MAC.place=false;macPlaceScreen();}macRedraw();});
     call.on('close',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});});
   p.on('disconnected',()=>{setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect();}catch(e){}},2500);});
   p.on('error',e=>{const t=e&&e.type;
     if(t==='unavailable-id'){wsSetStatus('前回の接続が残っています。少し待ってつなぎ直します…');p.destroy();WORK.peer=null;wsRetry=setTimeout(wsStart,6000);}
     else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'){wsSetStatus('中継サーバーにつながりません。つなぎ直します…');p.destroy();WORK.peer=null;wsRetry=setTimeout(wsStart,8000);}
-    else if(t!=='peer-unavailable')wsSetStatus('エラー：'+t);});
+    else if(t==='peer-unavailable'){if(MAC.mid&&String(e.message||'').includes(MAC.mid))MAC.next=Math.min(MAC.next,performance.now()+4000);} // the Mac app isn't running: look again soon
+    else wsSetStatus('エラー：'+t);});
 }
 function wsCall2(call){if(WORK.call2&&WORK.call2!==call)try{WORK.call2.close();}catch(e){}WORK.call2=call;call.answer();
   call.on('stream',s=>{ws2Video.srcObject=s;ws2Video.play().catch(()=>{});WORK.live2=true;WS2_FREE=null;ws2Layout();
@@ -2685,6 +2693,107 @@ function updateWork(dt){wsCap.mesh.visible=WORK.on&&renderer.xr.isPresenting&&ca
  $('wsremote').addEventListener('change',e=>{WS_SAVE.remote=e.target.checked;wsSaveNow();remSync();wsRestart();});
  $('wsnewpass').addEventListener('click',()=>{WS_SAVE.rpass=wsMakePass();wsSaveNow();remSync();if(WS_SAVE.remote)wsRestart();});
  if(WS_SAVE.on)setTimeout(wsStart,800);wsDrawPh();wsLayout();}
+
+/* ---------- Mac app (Amayadori Share): pair once, then look at the Mac and press Connect ---------- */
+// pairing: devices behind the same Wi-Fi router share one public IPv4 address; the Mac app waits on a peer id made from it,
+// the Mac asks "許可しますか？" once and hands over its secret. After that the Mac is found by an id made from the secret.
+const macPaired=()=>!!(WS_SAVE.mac&&/^[0-9a-f]{64}$/.test(WS_SAVE.mac.k||''));
+const macDevName=()=>{const m=navigator.userAgent.match(/Quest(?: Pro| \d)?/);return m?m[0]:'ブラウザ';};
+function wsPubIP(){return new Promise(res=>{let done=false,pc;const fin=v=>{if(done)return;done=true;try{pc.close();}catch(e){}res(v);};
+  try{pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});pc.createDataChannel('ip');
+    pc.onicecandidate=e=>{if(!e.candidate){fin(null);return;}const m=/ (\d{1,3}(?:\.\d{1,3}){3}) \d+ typ srflx/.exec(e.candidate.candidate);if(m)fin(m[1]);};
+    pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>fin(null));}catch(e){fin(null);}setTimeout(()=>fin(null),6000);});}
+function macSay(t){MAC.msg=t;const el=$('macstat');if(el)el.textContent=t;macRedraw();}
+function macStatusText(){if(MAC.msg&&MAC.pairing)return MAC.msg;if(!macPaired())return 'Mac とまだペアリングしていません（下の「ペアリング」を押してください）';
+  if(WORK.live)return (MAC.name||'Mac')+' の画面を表示しています';if(MAC.wait)return (MAC.name||'Mac')+' につないでいます…';
+  if(MAC.ready)return (MAC.name||'Mac')+' が見つかりました。Mac の方を見ると「Connect」が出ます';return (WS_SAVE.mac.name||'Mac')+' を探しています…（Mac で Amayadori Share を起動してください）';}
+async function macPair(){if(MAC.pairing)return;if(!window.Peer||!crypto.subtle){macSay('この環境ではペアリングできません');return;}
+  MAC.pairing=true;macSay('同じ Wi-Fi の Mac を探しています…');let p=null,timer=null,over=false;
+  const done=t=>{if(over)return;over=true;clearTimeout(timer);MAC.pairing=false;macSay(t);if(renderer.xr.isPresenting)caption('（'+t+'）',6);setTimeout(()=>{try{p&&p.destroy();}catch(e){}},500);};
+  const ip=await wsPubIP();if(!ip){done('ネットワークを調べられませんでした。インターネットにつながっているか確認してください');return;}
+  const id='amayadori-pair-'+(await wsSha('amayadori-lan:'+ip)).slice(0,20);
+  p=new Peer(undefined,{debug:0});timer=setTimeout(()=>done('Mac から返事がありませんでした。もう一度押してください'),90000);
+  p.on('open',()=>{const c=p.connect(id,{reliable:true});
+    c.on('open',()=>{c.send({pair:true,name:macDevName()});macSay('Mac に確認が出ています。Mac で「許可」を押してください');});
+    c.on('data',d=>{if(!d)return;if(d.pairOk&&/^[0-9a-f]{64}$/.test(d.pairOk)){WS_SAVE.mac={k:d.pairOk,name:String(d.name||'Mac').slice(0,30)};wsSaveNow();
+        if(MAC.conn)try{MAC.conn.close();}catch(e){}MAC.conn=null;MAC.ready=false;MAC.next=0;done('ペアリングしました：'+WS_SAVE.mac.name+'。次からは Mac の方を見て「Connect」を押すだけです');}
+      else if(d.pairNo)done('Mac で許可されませんでした');});});
+  p.on('error',e=>{const t=e&&e.type;if(t==='peer-unavailable')done('Mac が見つかりません。Mac で Amayadori Share が起動しているか、同じ Wi-Fi につながっているか確認してください');
+    else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')done('中継サーバーにつながりません。少し待ってもう一度押してください');});}
+// presence: while in VR, keep a link to the paired Mac (through the lounge's own peer, so the Mac's calls come back to it)
+async function macPoll(){if(!macPaired()||!renderer.xr.isPresenting)return;
+  if(!WORK.peer||WORK.peer.destroyed){wsStart();return;}if(!WORK.peer.open)return;
+  const now=performance.now();if(MAC.conn&&(MAC.conn.open||now<MAC.next))return;
+  if(MAC.conn)try{MAC.conn.close();}catch(e){}
+  MAC.next=now+15000;MAC.ready=false;const key=WS_SAVE.mac.k,mid='amayadori-mac-'+(await wsSha(key)).slice(0,24);MAC.mid=mid; // a link can take several seconds to open: give it time
+  if(!WORK.peer||!WORK.peer.open)return;const c=WORK.peer.connect(mid,{reliable:true});MAC.conn=c;
+  c.on('data',async d=>{if(MAC.conn!==c||!d||typeof d!=='object')return;
+    if(d.challenge){try{c.send({auth:await wsHmac(key,'vr:'+d.challenge),name:macDevName()});}catch(e){}return;}
+    if(d.ready){MAC.ready=true;MAC.name=String(d.name||WS_SAVE.mac.name||'Mac').slice(0,30);macRedraw();return;}
+    if(d.fail){MAC.wait=false;MAC.place=false;macRedraw();caption(d.fail==='perm'?'（Mac で画面収録が許可されていません。Mac のシステム設定 →「プライバシーとセキュリティ」→「画面収録」で Amayadori Share をオンにしてください）':'（Mac の画面を取り込めませんでした）',10);return;}
+    if(d.bye){WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();wsSetStatus('待機中：Mac 側で共有が止まりました');macRedraw();}});
+  c.on('close',()=>{if(MAC.conn!==c)return;MAC.conn=null;MAC.ready=false;MAC.wait=false;MAC.next=performance.now()+2000;macRedraw();});
+  c.on('error',()=>{});}
+function macConnect(){if(!MAC.conn||!MAC.conn.open||!MAC.ready)return;MAC.wait=true;MAC.place=true;macRedraw();try{MAC.conn.send({connect:true});}catch(e){}
+  setTimeout(()=>{if(MAC.wait){MAC.wait=false;MAC.place=false;macRedraw();caption('（Mac から画面が届きませんでした。もう一度「Connect」を押してください）',6);}},20000);}
+function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}catch(e){}
+  for(const k of ['call','call2'])if(WORK[k]){try{WORK[k].close();}catch(e){}WORK[k]=null;}
+  WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();macRedraw();}
+// where the Mac is: just behind and above the keyboard (the spot set with 「手元の窓を合わせる」 / 「Mac の位置を合わせる」)
+const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
+function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
+function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
+function macPlaceScreen(){const D=Object.assign(WS_DEF(),WS_SAVE),kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=Math.max(.7,l+.32);
+  const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=D.w*(vw&&vh?vh/vw:10/16);
+  wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
+const macBtn=makeButton(.24,.095,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,MAC.wait?'接続中…':'Connect',W/2,H*.4,H*.34,700,'#ffffff','center');
+  glassText(g,MAC.name||'Mac',W/2,H*.74,H*.17,500,'rgba(235,245,255,.85)','center');},()=>macConnect());
+macBtn.mesh.visible=false;macBtn.mesh.userData.noFreeze=true;scene.add(macBtn.mesh);
+let macDrawn='';function macRedraw(){macBtn.redraw();ltRedraw();}
+function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
+  let show=false;const xr=renderer.xr.isPresenting;
+  if(xr&&MAC.ready&&!WORK.live&&!WORK.calib&&(LIGHT.on||active)){macTarget(_mk);const c=camera.getWorldPosition(_mc);_mf.set(0,0,-1).applyQuaternion(camera.getWorldQuaternion(_mq));
+    _md.copy(_mk).sub(c).normalize();const ang=Math.acos(clamp(_mf.dot(_md),-1,1));show=MAC.wait||ang<(MAC.gaze?.6:.42);} // looking at the Mac (with a little hysteresis)
+  MAC.gaze=show;MAC.a+=((show?1:0)-MAC.a)*Math.min(1,dt*7);const m=macBtn.mesh;m.visible=MAC.a>.03;
+  if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
+/* ---------- 画面だけモード: the real room (passthrough) with only the Mac screen(s) floating; nothing of the lounge is drawn or updated ---------- */
+const ltBar=new THREE.Group();ltBar.visible=false;ltBar.userData.noFreeze=true;scene.add(ltBar);
+const ltStat=makeButton(.62,.064,(g,W,H)=>{glass(g,W,H,H*.3,false,'#7ae0ff');let t=capT>0&&captionText?captionText:macStatusText();g.font=`500 ${H*.28}px ${JPFONT}`;
+  const lines=[];let line='';for(const ch of t){if(g.measureText(line+ch).width>W-H*.7){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
+  lines.slice(0,2).forEach((l,i,a)=>glassText(g,l,H*.35,a.length===1?H/2:H*(.3+i*.4),H*.28,500,'#eef6ff'));},null);
+ltStat.mesh.position.set(0,.075,0);ltBar.add(ltStat.mesh);
+const LT_BTNS=[[()=>macPaired()?'ペアリングし直す':'Mac とペアリング','#7ae0ff',()=>macPair(),()=>!WORK.live],
+  ['Mac の位置を合わせる','#ffc27a',()=>{WORK.calib=true;caption('（右手のコントローラーを Mac のキーボードの中央に置き、手前に向けたままトリガーを引いてください）',10);},()=>!WORK.live],
+  ['切断','#ff7ab6',()=>macStop(),()=>WORK.live],
+  ['終了','#98a0bd',()=>{const s=renderer.xr.getSession();if(s)s.end();},()=>true]];
+const ltBtns=LT_BTNS.map(([l,a,f,show])=>{const b=makeButton(.2,.048,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,a);glassText(g,typeof l==='function'?l():l,W/2,H/2,H*.36,600,'#ffffff','center');},f);b.show=show;ltBar.add(b.mesh);return b;});
+function ltLayout(){const vis=ltBtns.filter(b=>b.show());ltBtns.forEach(b=>b.mesh.visible=vis.includes(b));vis.forEach((b,i)=>b.mesh.position.set((i-(vis.length-1)/2)*.21,0,0));}
+let ltLast='';function ltRedraw(){if(!LIGHT.on)return;ltLayout();ltBtns.forEach(b=>b.redraw());ltStat.redraw();ltLast='';}
+function ltPlace(){camLocalFix();const c=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));f.y=0;
+  if(f.lengthSq()<1e-4)f.set(0,0,-1);f.normalize();ltBar.position.copy(c).addScaledVector(f,.5);ltBar.position.y=c.y-.36;ltBar.lookAt(c);LIGHT.placed=true;}
+const LT_KEEP=()=>new Set([rig,wsGroup,ws2Group,macBtn.mesh,ltBar,...controllers.map(c=>c.userData.dot)]);
+async function enterLight(){
+  try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+    renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(1);await renderer.xr.setSession(s);
+    const keep=LT_KEEP();LIGHT.hid=[];for(const o of scene.children)if(!keep.has(o)&&o.visible){o.visible=false;LIGHT.hid.push(o);}
+    LIGHT.bg=scene.background;LIGHT.fog=scene.fog;scene.background=null;scene.fog=null;LIGHT.rig={p:rig.position.clone(),r:rig.rotation.clone()};rig.position.set(0,0,0);rig.rotation.set(0,0,0);
+    LIGHT.audio=!!(audio.ctx&&audio.ctx.state==='running');if(audio.ctx)audio.ctx.suspend().catch(()=>{});
+    LIGHT.on=true;LIGHT.placed=false;xrMode='ar';window.__xrAR=true;camera.position.set(0,0,0);camera.rotation.set(0,0,0);
+    WORK.on=true;WORK.hidePanel=true;wsHole.visible=false;ltBar.visible=true;wsStart();wsRefresh();ltRedraw();MAC.next=0;MAC.pollT=0;
+    s.addEventListener('end',()=>{if(WORK.live)macStop();LIGHT.on=false;for(const o of LIGHT.hid)o.visible=true;LIGHT.hid=[];scene.background=LIGHT.bg;scene.fog=LIGHT.fog;rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);
+      if(LIGHT.audio&&audio.ctx)audio.ctx.resume().catch(()=>{});ltBar.visible=false;macBtn.mesh.visible=false;MAC.a=0;
+      xrMode='vr';window.__xrAR=false;WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;wsHole.visible=false;layoutMenu();
+      camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
+  }catch(e){$('vrstatus').textContent='画面だけモードを開始できませんでした（'+e.message+'）';}}
+function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
+  updateVRPointers();macTick(dt);
+  if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
+  const lt=(capT>0?captionText:'')+'|'+macStatusText();if(lt!==ltLast){ltLast=lt;ltLayout();ltStat.redraw();ltBtns.forEach(b=>b.redraw());}
+  wsCap.mesh.visible=false;updateGreyHands(true);updateHands(dt,true);
+  renderer.render(scene,camera);camLocalFix();}
+$('ltbtn').addEventListener('click',enterLight);
+$('macpair').addEventListener('click',()=>macPair());
+if(macPaired())macSay('ペアリング済み：'+WS_SAVE.mac.name);
 
 /* ---------- arrival ---------- */
 function enter(sp){
@@ -2770,7 +2879,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();PERF.t0=now;const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
-  const xr=renderer.xr.isPresenting;camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
+  const xr=renderer.xr.isPresenting;if(LIGHT.on&&xr){ltTick(dt);return;}camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
@@ -2805,7 +2914,7 @@ function tick(){
   if(thunderFlash>0){scene.fog.color.setRGB(.08+thunderFlash*.5,.04+thunderFlash*.5,.14+thunderFlash*.6);scene.background.copy(scene.fog.color);}else{scene.fog.color.copy(DAY.sky);scene.background.copy(DAY.sky);}
   if(active){
     if(!xr){rig.rotation.y=SPACES[space].seats[seatIdx].yaw+yaw;camera.rotation.set(pitch,0,0);}
-    else updateVRPointers();
+    else{updateVRPointers();macTick(dt);}
     if(seatIdx===SPACES[space].spawn&&!breathOn){loveTime+=dt;if(loveTime>90){loveTime=0;addLove(1);}}
     girlsTalkT-=dt;if(girlsTalkT<=0&&!WORK.on){girlsTalkT=startGirlsTalk()?rand(80,140):rand(10,20);}
     idleT-=dt;updateWork(dt);if(idleT<=0){idleT=rand(55,95)*(loveStageOf(FOCUS)<=1?2:1);if(!breathOn&&!choiceQ&&!WORK.on){const pc=presentChars();setFocus(pc.length?pick(pc):'yui');if(loveStage()>=2&&Math.random()<.3&&askQuestion()){}else{const pool=lovePool(TX().LOVE_IDLE,loveStage()).concat(memoryLines(),timeBand()==='late'||timeBand()==='dawn'?LATE_IDLE:[]);caption(staffName()+'「'+pick(pool)+'」');}}}
@@ -3367,7 +3476,9 @@ const _h1=wsMakeHandles(wsGroup),wsHandle=_h1.handle,wsCorners=_h1.corners;
 // the second screen (a second display, window or tab shared from the PC)
 const ws2Video=document.createElement('video');ws2Video.muted=true;ws2Video.playsInline=true;ws2Video.autoplay=true;ws2Video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(ws2Video);
 const ws2Tex=new THREE.VideoTexture(ws2Video);ws2Tex.minFilter=THREE.LinearFilter;ws2Tex.magFilter=THREE.LinearFilter;ws2Tex.generateMipmaps=false;ws2Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const ws2Group=new THREE.Group();ws2Group.visible=false;ws2Group.rotation.order='YXZ';scene.add(ws2Group);
+wsGroup.userData.noFreeze=true; // the screens and pointer dots move whenever they are placed (the screen-only mode has no freeze sweep)
+for(const c of controllers)c.userData.dot.userData.noFreeze=true;
+const ws2Group=new THREE.Group();ws2Group.userData.noFreeze=true;ws2Group.visible=false;ws2Group.rotation.order='YXZ';scene.add(ws2Group);
 const ws2ScreenMat=new THREE.MeshBasicMaterial({map:ws2Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true});
 const ws2Screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),ws2ScreenMat);ws2Screen.renderOrder=21;ws2Group.add(ws2Screen);
 const ws2Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws2Bezel.renderOrder=20;ws2Bezel.position.z=-.002;ws2Group.add(ws2Bezel);
@@ -4221,7 +4332,7 @@ SB.frozen=[];SB.fi=0;
 function sbFreeze(){const batched=new Set(SB.items.filter(it=>it.live).map(it=>it.o)),spr=new Set(SPB.items.filter(it=>it.live).map(it=>it.o));
   // Every top-level group that holds no light, camera or skeleton gets its matrices frozen (the per-frame matrix pass skips it).
   // Groups whose every mesh/sprite is drawn by a merged batch are also skipped by the visibility pass in VR (f.draws).
-  for(const top of scene.children){if(top.isLight||top.isCamera||top===rig||top.userData.sbBatch||top.userData.sbFz||robots.some(r=>r&&r.g===top))continue;let ok=true,still=true,manual=false,n=0;
+  for(const top of scene.children){if(top.isLight||top.isCamera||top===rig||top.userData.sbBatch||top.userData.sbFz||top.userData.noFreeze||robots.some(r=>r&&r.g===top))continue;let ok=true,still=true,manual=false,n=0;
     top.traverse(o=>{if(!still)return;if(o.isLight||o.isCamera||o.isBone||o.isSkinnedMesh){still=false;return;}if(!o.matrixAutoUpdate)manual=true;
       if(o.isMesh||o.isSprite||o.isLine||o.isPoints){if(o.userData.isOutline)return;if(!batched.has(o)&&!spr.has(o))ok=false;n++;}});
     if(!still||!n||(!ok&&manual))continue; // (a drawn group with hand-set matrices is left alone: its code may update matrix directly)
