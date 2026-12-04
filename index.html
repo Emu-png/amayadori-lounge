@@ -100,10 +100,11 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04d</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04e</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
+  <div class="grp"><button type="button" data-dbg="pf_res" class="wide" id="dbgPfRes">解像度：100%</button></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
   <div class="grp">
@@ -173,7 +174,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04d</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04e</div>
   </div>
 </section>
 
@@ -1851,7 +1852,8 @@ const PT={on:false}; // desk window (passthrough) in the VR visit
 // VR frame-rate guard: measures real frame times; if the headset can't keep up for a while, it steps the cost down
 // (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
 // mode 'auto' = the guard may step down by itself; 0 / 1 / 2 = fixed by hand on the test panel (nothing changes automatically then)
-const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto'};
+const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1)};
+{const b=document.getElementById('dbgPfRes');if(b)b.textContent='解像度：'+Math.round(PERF.res*100)+'%';}
 function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:(lv>=2?3:5);if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
 function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
   if(PERF.mode!=='auto')return;
@@ -1890,7 +1892,7 @@ menuMini.mesh.visible=false;scene.add(menuMini.mesh);
 const dbgVR=new THREE.Group();dbgVR.visible=false;scene.add(dbgVR);const dbgVRBtns=[];
 {const doms=[...document.querySelectorAll('#debug button[data-dbg]')],cols=3,rows=Math.ceil(doms.length/cols);
  const ver=(document.querySelector('#debug div')||{}).textContent||'';
- const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver+'　'+Math.round(PERF.fps)+'fps　描画'+(renderer.info.render.calls)+'　軽量化Lv'+PERF.level+(PERF.mode==='auto'?'(自動)':'(固定)'),H*.4,H*.32,H*.3,600,'#ffffff');const st=($('dbgStat')||{}).textContent||'';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
+ const top=makeButton(.66,.06,(g,W,H)=>{glass(g,W,H,H*.3,false,'#ffb627');glassText(g,'テスト　'+ver+'　'+Math.round(PERF.fps)+'fps　描画'+(renderer.info.render.calls)+'　軽量化Lv'+PERF.level+(PERF.mode==='auto'?'(自動)':'(固定)'),H*.4,H*.32,H*.3,600,'#ffffff');const st='処理'+PERF.cpu.toFixed(1)+'ms　描画'+PERF.rd.toFixed(1)+'ms　1枚'+(PERF.ema*1000).toFixed(0)+'ms　三角形'+Math.round(renderer.info.render.triangles/1e4)+'万　解像度'+Math.round((renderer.xr.isPresenting?PERF.resNow||1:PERF.res)*100)+'%';glassText(g,st.slice(0,60),H*.4,H*.72,H*.22,500,'rgba(235,238,250,.8)');},null);
  top.mesh.position.set(0,.13,0);dbgVR.add(top.mesh);dbgVRBtns.push(top);
  doms.forEach((d,i)=>{const b=makeButton(.215,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffb627');let t=d.textContent.trim();g.font=`600 ${H*.34}px ${JPFONT}`;while(g.measureText(t).width>W-H*.6&&t.length>2)t=t.slice(0,-1);glassText(g,t,W/2,H/2,H*.34,600,'#ffffff','center');},
    ()=>{d.click();setTimeout(()=>dbgVRBtns.forEach(x=>x.redraw()),120);});
@@ -2504,7 +2506,7 @@ $('vrbtn').addEventListener('click',async()=>{
     // the desk window is available when entering through the passthrough work-mode button
     if(false){try{s=await navigator.xr.requestSession('immersive-ar',opt);pt=true;}catch(e){s=null;}}
     if(!s)s=await navigator.xr.requestSession('immersive-vr',opt);
-    renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(1); /* full resolution: picture quality first */await renderer.xr.setSession(s);window.__xrPT=pt;PT.on=false;
+    renderer.xr.setReferenceSpaceType('local-floor');PERF.resNow=PERF.res||1;renderer.xr.setFramebufferScaleFactor(PERF.resNow); /* full resolution unless lowered on the test board */await renderer.xr.setSession(s);window.__xrPT=pt;PT.on=false;
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
     enter('cafe');
     xrMode='vr';wsHole.visible=false;layoutMenu();wsLayout();
@@ -2694,6 +2696,8 @@ $('menuToggle').addEventListener('click',()=>toggleMenu());
      b.textContent='軽量化：'+(PERF.mode==='auto'?'自動':'Lv'+PERF.mode+'固定');return;}
    if(k==='pf_girls'){PERF.noGirls=!PERF.noGirls;b.textContent=PERF.noGirls?'女の子を戻す':'女の子を消す';return;}
    if(k==='pf_peds'){PERF.noPeds=!PERF.noPeds;for(const p of PEDS)p.g.visible=!PERF.noPeds;b.textContent=PERF.noPeds?'外の人を戻す':'外の人を消す';return;}
+   if(k==='pf_res'){const order=[1,.75,.5],i=order.indexOf(PERF.res);PERF.res=order[(i+1)%order.length];localStorage.setItem('al_xrres',PERF.res);
+     b.textContent='解像度：'+Math.round(PERF.res*100)+'%'+(renderer.xr.isPresenting?'（VRに入り直すと反映）':'');return;}
    if(k==='pf_lights'){PERF.oneLight=!PERF.oneLight;perfApply(PERF.level);b.textContent=PERF.oneLight?'照明を元に戻す':'照明を1つに';return;}
    if(k==='target'){dbgT=dbgT==='yui'?'miya':'yui';{const r=staffNow();$('dbgBlush').textContent=r&&r._blushTest?'赤みを消す':'赤みを表示する';}b.textContent='対象：'+CHARS[dbgT].name+'（押すと切り替え）';setFocus(dbgT);setTimeout(stat,50);return;}
    setFocus(dbgT);const st=loveStage();
@@ -2742,7 +2746,7 @@ function startGirlsTalk(){const y=staffOf('yui'),m=staffOf('miya');if(!y||!m||!y
 const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜は、時間がゆっくり流れます」','「{wink}おかわりはいつでもどうぞ。急ぐ理由はここにはありません」','「下の通りの傘、上から見ると花畑みたいなんですよ」','「{shy}閉店時間は決めていないんです。好きなだけいてくださいね」','「{worry}寒くないですか？ 暖房、少し上げましょうか」','「{pout}……私のこと、ちゃんと見てます？ ふふ、冗談です」','「{worry}今日は、少しお疲れみたいですね」','「{wink}その席、あなたの指定席にしておきますね」'];
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
-  const now=performance.now();const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
+  const now=performance.now();PERF.t0=now;const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
   const xr=renderer.xr.isPresenting;camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
@@ -2796,7 +2800,9 @@ function tick(){
     camera.fov=2*Math.atan(Math.tan(29*Math.PI/180)*.22/(.22+back))*180/Math.PI;camera.updateProjectionMatrix();KISSCAM.fovSet=true;}
   else if(KISSCAM.fovSet){camera.fov=58;camera.updateProjectionMatrix();KISSCAM.fovSet=false;}
   updateGrade(dt,xr);
+  const tR=performance.now();
   if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}else{renderer.render(scene,camera);camLocalFix();}
+  const tE=performance.now();PERF.cpu+=((tR-PERF.t0)-PERF.cpu)*.05;PERF.rd+=((tE-tR)-PERF.rd)*.05; // ms: game logic / handing the picture to the GPU
 }
 /* ---------- thin dark outlines on everything except her (inverted hull) ---------- */
 const outlineMat=new THREE.ShaderMaterial({side:THREE.BackSide,fog:true,
