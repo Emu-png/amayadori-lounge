@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04f</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04g</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -175,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04f</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04g</div>
   </div>
 </section>
 
@@ -1118,13 +1118,26 @@ const VISIT={last:-1e9}; // the last time a girl came to sit beside you (the two
   window.__drawGlass=function(dt){
     const g=gc.getContext('2d'),wk=WEATHER.k;g.clearRect(0,0,512,256);if(wk<.01){if(!gc._dry){gc._dry=1;glassTex.needsUpdate=true;}return;}gc._dry=0;g.globalAlpha=wk;g.fillStyle='rgba(150,170,220,.05)';g.fillRect(0,0,512,256);
     for(const d of drops){
-      if(d.v>0){d.y+=d.v*dt;if(d.y>262){d.y=-6;d.x=rand(0,512);}g.strokeStyle='rgba(210,225,255,.12)';g.lineWidth=d.r*.8;g.beginPath();g.moveTo(d.x,d.y-18);g.lineTo(d.x,d.y);g.stroke();}
-      else if(Math.random()<.002)d.v=rand(14,40);
+      if(d.v>0)continue; // sliding drops are drawn every frame by __tickDrops
       g.fillStyle='rgba(225,235,255,.35)';g.beginPath();g.arc(d.x,d.y,d.r,0,7);g.fill();
       g.fillStyle='rgba(255,255,255,.55)';g.fillRect(d.x-d.r*.4,d.y-d.r*.5,1,1);
     }
     g.globalAlpha=1;glassTex.needsUpdate=true;
   };
+  // sliding drops: small quads on the glass moved every frame (smooth, and no canvas redraw / texture upload per frame)
+  const dropTex=(()=>{const c=document.createElement('canvas');c.width=32;c.height=128;const x=c.getContext('2d');
+    const gr=x.createLinearGradient(0,0,0,104);gr.addColorStop(0,'rgba(210,225,255,0)');gr.addColorStop(1,'rgba(210,225,255,.12)');x.fillStyle=gr;x.fillRect(9.5,0,13,106);
+    x.fillStyle='rgba(225,235,255,.35)';x.beginPath();x.ellipse(16,112,16,16,0,0,7);x.fill();x.fillStyle='rgba(255,255,255,.55)';x.fillRect(10,104,4,4);return new THREE.CanvasTexture(c);})();
+  const dropG=new THREE.PlaneGeometry(1,1);dropG.translate(0,.5,0);
+  const dropMat=new THREE.MeshBasicMaterial({map:dropTex,transparent:true,depthWrite:false});
+  const dropM=new THREE.InstancedMesh(dropG,dropMat,drops.length);dropM.count=0;dropM.frustumCulled=false;dropM.userData.noBatch=true;dropM.position.z=.002;glass.add(dropM);
+  const SX=12/512,SY=2.4/256,_dm=new THREE.Matrix4();
+  window.__tickDrops=function(dt){const wk=WEATHER.k;if(wk<.01){dropM.count=0;return;}dropMat.opacity=wk;let k=0;
+    for(const d of drops){
+      if(d.v>0){d.y+=d.v*dt;if(d.y>262){d.y=-6;d.x=rand(0,512);}
+        const h=18+2*d.r;_dm.makeScale(2*d.r*SX,h*SY,1).setPosition((d.x-256)*SX,1.2-(d.y+d.r)*SY,0);dropM.setMatrixAt(k++,_dm);}
+      else if(Math.random()<.03*dt)d.v=rand(14,40);}
+    dropM.count=k;dropM.instanceMatrix.needsUpdate=true;};
   // window counter + stools
   const wtop=slab(.55,11.6,.05,.015,walnutTopM);wtop.position.set(8.35,.975,6);scene.add(wtop);
   for(const z of [.7,3,6,9,11.3]){box(.03,.2,.04,8.08,.86,z,ironM);const br=box(.3,.02,.04,8.22,.965,z,ironM);br.rotation.z=-.0;}
@@ -1531,7 +1544,7 @@ function wallClock(x,y,z,ry){const g=new THREE.Group();g.position.set(x,y,z);g.r
   const face=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.03,48),[new THREE.MeshStandardMaterial({color:0x1a1a1c,metalness:.5,roughness:.4}),new THREE.MeshStandardMaterial({map:canvasTex(256,256,(c)=>{c.fillStyle='#f2ece0';c.fillRect(0,0,256,256);c.fillStyle='#1a1a1a';c.textAlign='center';c.textBaseline='middle';c.font='600 26px serif';
     for(let k=1;k<=12;k++){const a=k/12*Math.PI*2-Math.PI/2;c.fillText(String(k),128+Math.cos(a)*96,128+Math.sin(a)*96);}for(let k=0;k<60;k++){const a=k/60*Math.PI*2;c.fillRect(128+Math.cos(a)*116-1,128+Math.sin(a)*116-1,k%5?2:4,k%5?2:4);}
     c.font='italic 13px serif';c.fillText('AMANE · 2061',128,170);}),roughness:.5}),new THREE.MeshStandardMaterial({color:0x1a1a1c})]);
-  face.rotation.x=Math.PI/2;face.position.z=.015;g.add(face);
+  face.rotation.set(Math.PI/2,Math.PI/2,0);face.position.z=.015;g.add(face); // the extra quarter turn about its own axis puts 12 at the top
   const rim=new THREE.Mesh(new THREE.TorusGeometry(.17,.012,10,48),brassM);rim.position.z=.032;g.add(rim);
   const hand=(len,wd,col)=>{const p=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(wd,len,.004),new THREE.MeshStandardMaterial({color:col}));m.position.y=len/2-.015;p.add(m);p.position.z=.036;g.add(p);return p;};
   const hh=hand(.085,.009,0x111111),mh=hand(.125,.006,0x111111);hh.userData.noBatch=mh.userData.noBatch=true; // no second hand
@@ -1859,7 +1872,7 @@ const FOV_NAME={1:'強',0.5:'中',0:'なし'};
 {const b=document.getElementById('dbgPfFov');if(b)b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];const c=document.getElementById('dbgPfLod');if(c)c.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');}
 // fixed foveation: the edges of each eye's view are drawn at lower resolution (the centre stays sharp); the cheapest big saving on Quest
 renderer.xr.addEventListener('sessionstart',()=>{try{renderer.xr.setFoveation(PERF.fov);}catch(e){}});
-function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:(lv>=2?3:5);if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
+function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:5; /* the lamps that light the girls are never dropped, at any level */if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
 function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
   if(PERF.mode!=='auto')return;
   const tgt=1/72;if(PERF.ema>tgt*1.18){PERF.slow+=rawDt;if(PERF.slow>2.5&&PERF.level<2)perfApply(PERF.level+1);}else PERF.slow=Math.max(0,PERF.slow-rawDt*.5);}
@@ -2773,7 +2786,7 @@ function tick(){
   warnMat.opacity=(t%2.4)<.35?1:.12;
   holo.rotation.y+=dt*.12;holoRing.rotation.z+=dt*.3;
   bbT+=dt;if(bbT>(xr?.3:.1)){bbT=0;drawBillboard(t);}
-  if(space==='cafe'){glassT+=dt;if(glassT>(xr?(PERF.level?.2:.12):.05)){window.__drawGlass(glassT);glassT=0;}}
+  if(space==='cafe'){window.__tickDrops(dt);glassT+=dt;if(glassT>(xr?(PERF.level?.2:.12):.05)){window.__drawGlass(glassT);glassT=0;}}
   const head=new V3();camera.getWorldPosition(head);
   for(const r of robots){if(!r)continue;if(r.vrm)r.g.visible=r.space===space&&!PERF.noGirls;if(r.space&&r.space!==space)continue;if(PERF.noGirls)continue;r.update(t,dt,head);}
   faceFillTick(head);
@@ -4313,7 +4326,7 @@ function lodApply(on){if(LOD.on===on)return;LOD.on=on;
   if(SB.dirty.size)sbRebuild();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
-const SB_LK=5; // (SB_LK_NOW may drop to 3 when the frame-rate guard steps down)
+const SB_LK=5; // (only the test board's "照明を1つに" lowers SB_LK_NOW)
 function sbLights(){const ls=[];scene.children.forEach(o=>{if(o.isPointLight&&!o.userData.day&&!o.userData.face){if(o.userData.sbI==null)o.userData.sbI=o.intensity;ls.push(o);}});
   if(!SB.vrLite){for(const l of ls){l.visible=true;l.intensity=l.userData.sbI;}return;}
   const C=SB.level==='bar'?new V3(0,53,34):new V3(12,1.5,6.5);
