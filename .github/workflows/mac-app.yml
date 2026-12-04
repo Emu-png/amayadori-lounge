@@ -26,6 +26,14 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --mac dir --universal --publish never
+      - name: Check the package and start it once
+        working-directory: mac-app
+        run: |
+          APP="$(ls -d dist/mac-universal/*.app | head -1)"
+          npx --yes @electron/asar list "$APP/Contents/Resources/app.asar" | tee files.txt
+          grep -q '/renderer.js' files.txt && grep -q 'peerjs.min.js' files.txt && grep -q '/preload.js' files.txt
+          AMAYADORI_SMOKE=1 "$APP/Contents/MacOS/Amayadori Share" 2>&1 | tee smoke.txt || true
+          grep -q '"peer":"function"' smoke.txt
       - name: Sign for this Mac only (ad hoc) and zip
         working-directory: mac-app
         run: |

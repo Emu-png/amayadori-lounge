@@ -101,7 +101,8 @@ app.whenReady().then(async () => {
   buildMenu();
   tray.on('click', () => tray.popUpContextMenu());
   // first launch: start at login from now on (can be turned off in the menu)
-  const first = !require('fs').existsSync(path.join(app.getPath('userData'), 'launched'));
+  const SMOKE = process.env.AMAYADORI_SMOKE === '1'; // CI: start, check the hidden page, quit
+  const first = !SMOKE && !require('fs').existsSync(path.join(app.getPath('userData'), 'launched'));
   if (first) {
     try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'launched'), '1'); } catch (e) { }
     app.setLoginItemSettings({ openAtLogin: true });
@@ -120,6 +121,10 @@ app.whenReady().then(async () => {
   });
   win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
   win.loadFile(path.join(__dirname, 'renderer.html'));
+  if (SMOKE) win.webContents.on('did-finish-load', () => setTimeout(async () => {
+    const r = await win.webContents.executeJavaScript('JSON.stringify({peer: typeof Peer, api: typeof window.api, share: !!window.__amaShare, server: window.__amaShare && window.__amaShare.st.server})').catch(e => String(e));
+    console.log('SMOKE ' + r); app.exit(/"peer":"function".*"share":true/.test(r) ? 0 : 1);
+  }, 8000));
   win.webContents.on('render-process-gone', () => setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 2000));
 });
 
