@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04a</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04c</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -173,6 +173,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04c</div>
   </div>
 </section>
 
@@ -3797,7 +3798,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           else{const want=Math.atan2(tmp.x,tmp.z),prev=bodyYaw;bodyYaw=lerpA(bodyYaw,want,Math.min(1,dt*4));turnAmt=Math.abs(wrap(bodyYaw-prev));
             const facing=Math.max(0,Math.cos(wrap(want-bodyYaw)));
             const nxt=queue[0],chain=nxt&&nxt.t==='walk';const ease=Math.min(1,a.e/.5)*(chain?1:Math.min(1,.35+dist/.45));
-            let step=Math.min(dist,.715*dt*ease*Math.max(.15,facing)); /* 0.72 m/s (1.3x the old pace) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
+            let step=Math.min(dist,.6325*dt*ease*Math.max(.15,facing)); /* 0.63 m/s (1.15x the original pace) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
         else if(a.t==='turn'){const prev=bodyYaw;bodyYaw=lerpA(bodyYaw,a.yaw,Math.min(1,dt*3));turnAmt=Math.abs(wrap(bodyYaw-prev));walking=.5;if(Math.abs(wrap(a.yaw-bodyYaw))<.03){bodyYaw=a.yaw;done=true;}}
         else if(a.t==='wait'){if(a.look)lookAtPt=a.look;if(a.e>=a.d)done=true;}
         else if(a.t==='pose'){standPose=a.p;poseT=rand(8,16);done=true;}
