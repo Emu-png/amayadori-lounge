@@ -100,11 +100,12 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04e</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04f</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
   <div class="grp"><button type="button" data-dbg="pf_res" class="wide" id="dbgPfRes">解像度：100%</button></div>
+  <div class="grp"><button type="button" data-dbg="pf_fov" id="dbgPfFov">周辺を粗く：強</button><button type="button" data-dbg="pf_lod" id="dbgPfLod">丸い物：VRで粗く</button></div>
   <div class="grp"><button type="button" data-dbg="target" class="wide" id="dbgTarget">対象：ユイ（押すと切り替え）</button></div>
   <h3>頬の赤み</h3>
   <div class="grp">
@@ -174,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04e</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04f</div>
   </div>
 </section>
 
@@ -1852,8 +1853,12 @@ const PT={on:false}; // desk window (passthrough) in the VR visit
 // VR frame-rate guard: measures real frame times; if the headset can't keep up for a while, it steps the cost down
 // (level 1: the far girl's hair/skirt physics every other frame, slower canvas redraws; level 2: fewer lamps lit). Never steps back up mid-visit.
 // mode 'auto' = the guard may step down by itself; 0 / 1 / 2 = fixed by hand on the test panel (nothing changes automatically then)
-const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1)};
+const PERF={ema:1/72,level:0,slow:0,fps:72,hist:[],mode:'auto',cpu:0,rd:0,t0:0,res:+(localStorage.getItem('al_xrres')||1),fov:+(localStorage.getItem('al_xrfov')??1),lod:localStorage.getItem('al_xrlod')!=='0'};
 {const b=document.getElementById('dbgPfRes');if(b)b.textContent='解像度：'+Math.round(PERF.res*100)+'%';}
+const FOV_NAME={1:'強',0.5:'中',0:'なし'};
+{const b=document.getElementById('dbgPfFov');if(b)b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];const c=document.getElementById('dbgPfLod');if(c)c.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');}
+// fixed foveation: the edges of each eye's view are drawn at lower resolution (the centre stays sharp); the cheapest big saving on Quest
+renderer.xr.addEventListener('sessionstart',()=>{try{renderer.xr.setFoveation(PERF.fov);}catch(e){}});
 function perfApply(lv){PERF.level=lv;PERF.slow=0;SB_LK_NOW=PERF.oneLight?1:(lv>=2?3:5);if(typeof sbLights==='function'&&SB.vrLite)sbLights();}
 function perfTick(rawDt,xr){if(!xr){PERF.slow=0;return;}const d=clamp(rawDt,.004,.2);PERF.ema+=(d-PERF.ema)*.05;PERF.fps=1/PERF.ema;
   if(PERF.mode!=='auto')return;
@@ -2696,6 +2701,9 @@ $('menuToggle').addEventListener('click',()=>toggleMenu());
      b.textContent='軽量化：'+(PERF.mode==='auto'?'自動':'Lv'+PERF.mode+'固定');return;}
    if(k==='pf_girls'){PERF.noGirls=!PERF.noGirls;b.textContent=PERF.noGirls?'女の子を戻す':'女の子を消す';return;}
    if(k==='pf_peds'){PERF.noPeds=!PERF.noPeds;for(const p of PEDS)p.g.visible=!PERF.noPeds;b.textContent=PERF.noPeds?'外の人を戻す':'外の人を消す';return;}
+   if(k==='pf_fov'){const order=[1,.5,0],i=order.indexOf(PERF.fov);PERF.fov=order[(i+1)%order.length];localStorage.setItem('al_xrfov',PERF.fov);try{renderer.xr.setFoveation(PERF.fov);}catch(e){}
+     b.textContent='周辺を粗く：'+FOV_NAME[PERF.fov];return;}
+   if(k==='pf_lod'){PERF.lod=!PERF.lod;localStorage.setItem('al_xrlod',PERF.lod?'1':'0');lodApply(SB.vrLite&&PERF.lod);b.textContent='丸い物：'+(PERF.lod?'VRで粗く':'元のまま');return;}
    if(k==='pf_res'){const order=[1,.75,.5],i=order.indexOf(PERF.res);PERF.res=order[(i+1)%order.length];localStorage.setItem('al_xrres',PERF.res);
      b.textContent='解像度：'+Math.round(PERF.res*100)+'%'+(renderer.xr.isPresenting?'（VRに入り直すと反映）':'');return;}
    if(k==='pf_lights'){PERF.oneLight=!PERF.oneLight;perfApply(PERF.level);b.textContent=PERF.oneLight?'照明を元に戻す':'照明を1つに';return;}
@@ -4233,13 +4241,15 @@ function sbCell(c,tr){if(tr)return 't'+Math.floor(c.x/8)+','+Math.floor(c.y/26)+
   if(c.y>26)return Math.abs(c.x)<9&&c.z>26&&c.z<42?'bar':'b'+Math.floor(c.x/40)+','+Math.floor(c.z/40);
   if(c.x>5&&c.x<19.5&&c.z>-2.5&&c.z<15.5&&c.y<7)return 'cafe';return 'o'+Math.floor(c.x/40)+','+Math.floor(c.y/26)+','+Math.floor(c.z/40);}
 function sbAdd(k,it,pt,cm,outline,ro){let b=SB.batches.get(k);if(!b){b={key:k,parts:[],mesh:null,cm,outline,ro};SB.batches.set(k,b);}pt.it=it;b.parts.push(pt);it.keys.add(k);SB.dirty.add(b);}
+// the geometry a batch part is merged from: in VR, round props use their coarse copy (whole-mesh parts only)
+function sbG(p){const g=p.it.o.geometry;if(!LOD.on||p.s!==0||p.c!==Infinity||!g.parameters)return g;return lodFor(g)||g;}
 function sbGeom(b){const live=b.parts.filter(p=>p.it.live);if(!live.length)return null;const ctr=new V3();live.forEach(p=>ctr.add(p.ctr));ctr.multiplyScalar(1/live.length);
-  const rng=p=>{const g=p.it.o.geometry,tot=g.index?g.index.count:g.attributes.position.count;const s=Math.max(0,p.s),e=Math.min(tot,p.c===Infinity?tot:s+p.c);return [s,e];};
-  let nv=0,ni=0;for(const p of live){const [s,e]=rng(p);nv+=p.it.o.geometry.attributes.position.count;ni+=e-s;}
-  const g0=live[0].it.o.geometry,hasUV=!b.outline&&!!g0.attributes.uv,hasUV2=!b.outline&&!!g0.attributes.uv2,hasN=b.outline||!!g0.attributes.normal;
+  const rng=p=>{const g=sbG(p),tot=g.index?g.index.count:g.attributes.position.count;const s=Math.max(0,p.s),e=Math.min(tot,p.c===Infinity?tot:s+p.c);return [s,e];};
+  let nv=0,ni=0;for(const p of live){const [s,e]=rng(p);nv+=sbG(p).attributes.position.count;ni+=e-s;}
+  const g0=sbG(live[0]),hasUV=!b.outline&&!!g0.attributes.uv,hasUV2=!b.outline&&!!g0.attributes.uv2,hasN=b.outline||!!g0.attributes.normal;
   const P=new Float32Array(nv*3),N=hasN?new Float32Array(nv*3):null,U=hasUV?new Float32Array(nv*2):null,U2=hasUV2?new Float32Array(nv*2):null,C=b.outline?null:new Float32Array(nv*4),RM=b.cm.userData.rm?new Float32Array(nv*2):null,E=b.cm.userData.em?new Float32Array(nv*3):null,I=new Uint32Array(ni);
   const m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v=new V3(),col=new THREE.Color();let vo=0,io=0;
-  for(const p of live){const g=p.it.o.geometry,pa=g.attributes.position,na=b.outline?(g.attributes.onormal||g.attributes.normal):g.attributes.normal,n=pa.count;
+  for(const p of live){const g=sbG(p),pa=g.attributes.position,na=b.outline?(g.attributes.onormal||g.attributes.normal):g.attributes.normal,n=pa.count;
     m4.copy(p.M);m4.elements[12]-=ctr.x;m4.elements[13]-=ctr.y;m4.elements[14]-=ctr.z;nm.getNormalMatrix(m4);const flip=m4.determinant()<0;
     if(C){if(p.m.color)col.copy(p.m.color);else col.setRGB(1,1,1);if(p.tint)col.multiply(p.tint);}
     const al=p.m&&p.m.transparent?p.m.opacity:1,ro=p.m?p.m.roughness:1,me=p.m?p.m.metalness:0,ei=p.m&&p.m.emissive?p.m.emissiveIntensity:0,er=ei&&p.m.emissive.r*ei,eg=ei&&p.m.emissive.g*ei,eb=ei&&p.m.emissive.b*ei;
@@ -4276,7 +4286,31 @@ function sbTick(){const now=performance.now();
     if(o.material!==it.mat||!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||sbMatState(o)!==it.ms||it.atl.some(a=>a[0].version!==a[1]))sbRelease(it);}
   SB.ci=(SB.ci+per)%N;spbSweep();sbFrozenSweep();}
 // VR: drop the costly extras (live mirror reflection = a second full render per eye, ink outlines = every mesh twice)
-function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();}
+function sbVrLite(on){if(SB.vrLite===on)return;SB.vrLite=on;layoutMenu();placePanel();if(!on){dbgVR.visible=false;SEATCAL.off=0;}const mi=window.__mirror;if(mi)mi.visible=!on&&space==='cafe';for(const o of OUTLINE.list)o.visible=OUTLINE.on&&!on;if(SB.level)sbShowLevel();sbLights();lodApply(on&&PERF.lod);}
+// VR: round props (bottles, glasses, cups, balls, rings, pipes) swap to coarser copies of their own shape; leaving VR puts the originals back.
+// Only meshes that draw themselves are swapped (merged batches keep theirs). A geometry that was moved/bent after it was made is left alone.
+const LOD={on:false,cache:new Map(),swapped:[]};
+function lodMake(g){const p=g.parameters;if(!p)return null;let lo=null;
+  if(g.type==='LatheGeometry'){let pts=p.points;if(pts.length>40){const k=Math.ceil(pts.length/32),q=[];for(let i=0;i<pts.length;i+=k)q.push(pts[i]);if(q[q.length-1]!==pts[pts.length-1])q.push(pts[pts.length-1]);pts=q;}
+    const seg=Math.max(10,Math.round(p.segments*.45));if(seg>=p.segments&&pts===p.points)return null;lo=new THREE.LatheGeometry(pts,seg,p.phiStart,p.phiLength);}
+  else if(g.type==='SphereGeometry'){const w=Math.max(10,Math.round(p.widthSegments*.5)),h=Math.max(7,Math.round(p.heightSegments*.5));if(w>=p.widthSegments&&h>=p.heightSegments)return null;lo=new THREE.SphereGeometry(p.radius,w,h,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);}
+  else if(g.type==='CylinderGeometry'){const r=Math.max(10,Math.round(p.radialSegments*.5));if(r>=p.radialSegments)return null;lo=new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,r,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);}
+  else if(g.type==='TorusGeometry'){const r=Math.max(6,Math.round(p.radialSegments*.5)),t=Math.max(12,Math.round(p.tubularSegments*.5));if(r>=p.radialSegments&&t>=p.tubularSegments)return null;lo=new THREE.TorusGeometry(p.radius,p.tube,r,t,p.arc);}
+  return lo;}
+function lodUntouched(g){const p=g.parameters,C={LatheGeometry:THREE.LatheGeometry,SphereGeometry:THREE.SphereGeometry,CylinderGeometry:THREE.CylinderGeometry,TorusGeometry:THREE.TorusGeometry}[g.type];
+  const ref=g.type==='LatheGeometry'?new C(p.points,p.segments,p.phiStart,p.phiLength):g.type==='SphereGeometry'?new C(p.radius,p.widthSegments,p.heightSegments,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength):
+    g.type==='CylinderGeometry'?new C(p.radiusTop,p.radiusBottom,p.height,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength):new C(p.radius,p.tube,p.radialSegments,p.tubularSegments,p.arc);
+  const a=g.attributes.position,b=ref.attributes.position;let ok=a.count===b.count&&Object.keys(g.attributes).filter(k=>k!=='onormal').sort().join()===Object.keys(ref.attributes).sort().join()&&!g.morphAttributes.position&&g.drawRange.count===Infinity;
+  if(ok)for(let i=0;i<a.count;i+=Math.max(1,a.count>>5))if(Math.abs(a.getX(i)-b.getX(i))+Math.abs(a.getY(i)-b.getY(i))+Math.abs(a.getZ(i)-b.getZ(i))>1e-5){ok=false;break;}
+  ref.dispose();return ok;}
+function lodFor(g){if(!g.parameters)return null;if(LOD.cache.has(g.uuid))return LOD.cache.get(g.uuid);let lo=null;try{if(lodUntouched(g))lo=lodMake(g);}catch(e){lo=null;}if(lo)lo.userData.lodOf=g.uuid;LOD.cache.set(g.uuid,lo);return lo;}
+function lodApply(on){if(LOD.on===on)return;LOD.on=on;
+  if(!on){for(const [o,g] of LOD.swapped)o.geometry=g;LOD.swapped=[];}
+  else scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||o.userData.isOutline||o.userData.sbBatch||o.layers.mask!==1)return;const g=o.geometry;if(!g||!g.parameters)return;
+    const lo=lodFor(g);if(lo){LOD.swapped.push([o,g]);o.geometry=lo;}});
+  // merged batches that hold round props are rebuilt from the coarse (or, leaving VR, the original) shapes
+  for(const b of SB.batches.values())if(b.parts.some(p=>p.it.live&&p.s===0&&p.c===Infinity&&lodFor(p.it.o.geometry)))SB.dirty.add(b);
+  if(SB.dirty.size)sbRebuild();}
 // VR: every lit pixel loops over every point light, so only the strongest few lights of the room you are in stay on.
 // The number of active lights never changes between rooms (unused slots are kept at zero), so no shader recompiles when you move.
 const SB_LK=5; // (SB_LK_NOW may drop to 3 when the frame-rate guard steps down)
