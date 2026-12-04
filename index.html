@@ -100,7 +100,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04i</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-04j</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -175,7 +175,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04i</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04j</div>
   </div>
 </section>
 
@@ -2826,7 +2826,8 @@ function tick(){
   const tR=performance.now();
   if(POST.on&&POST.composer&&!xr){POST.grade.uniforms.uTime.value=performance.now()/1000;POST.composer.render();}
   else{const u0=performance.now();scene.updateMatrixWorld();const u1=performance.now();const au=scene.autoUpdate;scene.autoUpdate=false;PERF.dAcc=0; // positions first (timed), then the render itself
-    renderer.render(scene,camera);scene.autoUpdate=au;camLocalFix();const u2=performance.now();
+    const hid=[];if(SB.vrLite&&PERF.fzSkip!==false)for(const f of SB.frozen)if(f.on&&f.top.visible&&f.top.children.length===f.nodes[0][4]){f.top.visible=false;hid.push(f.top);} // VR: frozen groups draw only through the batches, so the visibility pass skips them
+    renderer.render(scene,camera);for(const o of hid)o.visible=true;scene.autoUpdate=au;camLocalFix();const u2=performance.now();
     PERF.um+=((u1-u0)-PERF.um)*.05;PERF.dr+=(PERF.dAcc-PERF.dr)*.05;PERF.cu+=((u2-u1-PERF.dAcc)-PERF.cu)*.05;}
   const tE=performance.now();PERF.cpu+=((tR-PERF.t0)-PERF.cpu)*.05;PERF.rd+=((tE-tR)-PERF.rd)*.05; // ms: game logic / handing the picture to the GPU
 }
@@ -3298,7 +3299,9 @@ const HCH=[[1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,
 const HMAT=new THREE.MeshBasicMaterial({color:0xb9bdc4,transparent:true,opacity:.55,fog:false,toneMapped:false}); // flat, see-through grey (no shading)
 HMAT.depthWrite=false;HMAT.userData.graded=true;HMAT.customProgramCacheKey=()=>'qhand2';
 // depth-only twin drawn first, so only the front surface of the hand shows through (no darker overlapping fingers)
-const HMAT_DEPTH=new THREE.MeshBasicMaterial({colorWrite:false});HMAT_DEPTH.userData.graded=true;
+const HMAT_DEPTH=new THREE.MeshBasicMaterial({colorWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});HMAT_DEPTH.userData.graded=true;
+// (the twin and the grey hand use different shaders, so on Quest their depths can differ by a hair and the grey hand vanished for a frame now and then:
+//  the offset keeps the twin just behind the hand's front surface, while fingers further back stay hidden)
 const HMODEL={left:null,right:null};
 function loadHands(){if(!THREE.GLTFLoader)return;for(const side of ['left','right'])new THREE.GLTFLoader().load(HAND_URL+side+'.glb',gl=>{
     const arm=gl.scene.children[0];const ms=[];arm.traverse(o=>{if(o.isMesh)ms.push(o);});
@@ -4215,10 +4218,14 @@ SB.frozen=[];SB.fi=0;
 function sbFreeze(){const batched=new Set(SB.items.filter(it=>it.live).map(it=>it.o)),spr=new Set(SPB.items.filter(it=>it.live).map(it=>it.o));
   for(const top of scene.children){if(top.isLight||top.isCamera||top===rig||top.userData.sbBatch||robots.some(r=>r&&r.g===top))continue;let ok=true,n=0;
     top.traverse(o=>{if(!ok)return;if(o.isMesh||o.isSprite||o.isLine||o.isPoints){if(o.userData.isOutline)return;if(!batched.has(o)&&!spr.has(o))ok=false;n++;}else if(o.isLight||o.isCamera||o.isBone)ok=false;});
-    if(!ok||!n)continue;const nodes=[];top.traverse(o=>{nodes.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone()]);o.updateMatrix();o.matrixAutoUpdate=false;});SB.frozen.push({top,nodes,on:true});}
+    if(!ok||!n)continue;const nodes=[];top.traverse(o=>{nodes.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone(),o.children.length]);o.updateMatrix();o.matrixAutoUpdate=false;});const f={top,nodes,on:true};SB.frozen.push(f);
+    // while frozen, the per-frame matrix pass skips the whole group (nothing in it moves; the sweep below notices if something does)
+    top.userData.sbFz=f;top.updateMatrixWorld=function(force){if(f.on&&!force)return;THREE.Object3D.prototype.updateMatrixWorld.call(this,force);};}
   scene.updateMatrixWorld(true);scene.matrixAutoUpdate=false;scene.updateMatrix();}
 function sbFrozenSweep(){const F=SB.frozen;if(!F.length)return;let budget=400;for(let c=0;c<F.length&&budget>0;c++){const f=F[SB.fi=(SB.fi+1)%F.length];if(!f.on)continue;budget-=f.nodes.length;
-    for(const [o,p,q,sc] of f.nodes){if(!o.position.equals(p)||!o.quaternion.equals(q)||!o.scale.equals(sc)||o.parent==null){f.on=false;for(const [o2] of f.nodes){o2.matrixAutoUpdate=true;}f.top.updateMatrixWorld(true);break;}}}}
+    for(const [o,p,q,sc,cn] of f.nodes){if(!o.position.equals(p)||!o.quaternion.equals(q)||!o.scale.equals(sc)||o.parent==null||o.children.length!==cn){sbUnfreeze(f);break;}}}}
+function sbUnfreeze(f){if(!f||!f.on)return;f.on=false;for(const [o2] of f.nodes)o2.matrixAutoUpdate=true;f.top.updateMatrixWorld(true);}
+function sbTopOf(o){while(o.parent&&o.parent!==scene)o=o.parent;return o;}
 // ---- sprite batch: every static glow sprite (lamp halos, bulbs) of one texture is drawn as a single billboard mesh
 const SPB={items:[],groups:new Map(),ci:0};
 const SPB_VS=`attribute vec2 corner;attribute vec2 sscale;attribute vec4 col4;varying vec2 vUv;varying vec4 vCol;
@@ -4250,7 +4257,7 @@ function spbBuild(){const list=[];scene.traverse(o=>{if(o.isSprite&&!o.userData.
     const mesh=new THREE.Mesh(g,mat);mesh.renderOrder=gr.items[0].o.renderOrder;mesh.userData.sbBatch=true;mesh.userData.noBatch=true;mesh.userData.noOutline=true;scene.add(mesh);gr.mesh=mesh;}}
 function spbSweep(){const N=SPB.items.length;if(!N)return;const per=Math.max(1,Math.ceil(N/30));
   for(let c=0;c<per;c++){const it=SPB.items[(SPB.ci+c)%N];if(!it.live)continue;const o=it.o,m=o.material;
-    if(!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||(m.color.getHex()+'|'+m.opacity+'|'+m.visible)!==it.st){it.live=false;o.layers.set(0);const a=it.gr.mesh.geometry.attributes.sscale;for(let k=0;k<4;k++)a.setXY(it.idx*4+k,0,0);a.needsUpdate=true;}}
+    if(!sbWorldVisible(o)||!o.matrixWorld.equals(it.mw)||(m.color.getHex()+'|'+m.opacity+'|'+m.visible)!==it.st){it.live=false;o.layers.set(0);sbUnfreeze(sbTopOf(o).userData.sbFz);const a=it.gr.mesh.geometry.attributes.sscale;for(let k=0;k<4;k++)a.setXY(it.idx*4+k,0,0);a.needsUpdate=true;}}
   SPB.ci=(SPB.ci+per)%N;}
 // objects that only appear later (e.g. the VR-only sign halos) are merged when they first show up
 function sbLate(test){const why=()=>{};scene.traverse(o=>{if(test(o)&&!SB.items.some(it=>it.o===o)&&sbCandidate(o))sbTryAdd(o,why);});if(SB.dirty.size)sbRebuild();}
@@ -4290,7 +4297,7 @@ function sbRebuild(){for(const b of SB.dirty){b.parts=b.parts.filter(p=>p.it.liv
   SB.dirty.clear();if(SB.level)sbShowLevel();}
 function sbShowLevel(){if(SB.vrLite)sbLights();for(const b of SB.batches.values())if(b.mesh)b.mesh.visible=b.level===SB.level&&(!b.outline||OUTLINE.on&&!SB.vrLite);}
 // releasing an object only blanks its triangles inside the batch (cheap), instead of rebuilding the whole batch (which stalled a frame)
-function sbRelease(it){it.live=false;it.o.layers.set(0);if(it.ol)it.ol.layers.set(0);
+function sbRelease(it){it.live=false;it.o.layers.set(0);if(it.ol)it.ol.layers.set(0);sbUnfreeze(sbTopOf(it.o).userData.sbFz);
   for(const k of it.keys){const b=SB.batches.get(k);if(!b||!b.mesh)continue;const ia=b.mesh.geometry.index,A=ia.array;
     for(const p of b.parts)if(p.it===it&&p.ib>p.ia)A.fill(A[p.ia],p.ia,p.ib); // degenerate triangles: nothing is drawn
     ia.needsUpdate=true;}}
@@ -4317,7 +4324,10 @@ const GLASSVR={on:false,list:[]};
 function glassVR(on){if(GLASSVR.on===on)return;GLASSVR.on=on;
   if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.isMeshPhysicalMaterial||!(m.transmission>0))continue;seen.add(m);
       GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.14;m.needsUpdate=true;}});}
-  else{for(const [m,t,tr,op] of GLASSVR.list){m.transmission=t;m.transparent=tr;m.opacity=op;m.needsUpdate=true;}GLASSVR.list=[];}}
+  else{for(const [m,t,tr,op] of GLASSVR.list){m.transmission=t;m.transparent=tr;m.opacity=op;m.needsUpdate=true;}}
+  // the batching watcher remembers each object's opacity: tell it this change is intended, so the glasses stay in their merged batches
+  const ch=new Set(GLASSVR.list.map(e=>e[0]));for(const it of SB.items)if(it.live&&(Array.isArray(it.mat)?it.mat:[it.mat]).some(m=>ch.has(m)))it.ms=sbMatState(it.o);
+  if(!on)GLASSVR.list=[];}
 // VR: round props (bottles, glasses, cups, balls, rings, pipes) swap to coarser copies of their own shape; leaving VR puts the originals back.
 // Only meshes that draw themselves are swapped (merged batches keep theirs). A geometry that was moved/bent after it was made is left alone.
 const LOD={on:false,cache:new Map(),swapped:[]};
