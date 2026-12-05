@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05h</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05i</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05h</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05i</div>
   </div>
 </section>
 
@@ -2945,7 +2945,7 @@ const _xlM=new THREE.Matrix4(),_xlI=new THREE.Matrix4(),_xlP=new V3(),_xlQ=new T
 function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenceSpace();if(!space)return;const proj=renderer.xr.getBaseLayer();
   rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
   for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
-    const kind=want?(S.curveR?'cyl':'quad'):'';let L=XL.lay[i];
+    const kind=want&&!S.curveR?'quad':''; /* the curved wide screen is drawn in WebGL: the cylinder media layer stayed empty on Quest */let L=XL.lay[i];
     if(L&&(kind!==XL.kind[i]||L._src!==v.srcObject||L._vw!==v.videoWidth||L._vh!==v.videoHeight)){XL.dead.push(L);XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} // a new shape or a new stream: a new layer (one video can feed only one layer, so the old one is destroyed below)
     S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
     _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
@@ -2958,7 +2958,8 @@ function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenc
   if(list!==XL.list){XL.list=list;try{XL.sess.updateRenderState({layers:XL.lay.filter(Boolean).concat([proj])});}catch(e){console.warn('layers',e);XL.fail=3;}}
   if(XL.dead.length){const d=XL.dead;XL.dead=[];setTimeout(()=>{for(const L of d)try{L.destroy&&L.destroy();}catch(e){}},150); /* (window rAF does not run during a VR session) */}}
 {const prev=scene.onBeforeRender;scene.onBeforeRender=function(r,sc,cam,rt){if(renderer.xr.enabled&&renderer.xr.isPresenting)xlTick();if(prev)prev.apply(this,arguments);};}
-function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
+let ltScanT=0;
+function ltTick(dt){camLocalFix();if((ltScanT-=dt)<=0){ltScanT=.5;const keep=LT_KEEP();for(const o of scene.children)if(o.visible&&!keep.has(o)&&o!==smGroup){o.visible=false;LIGHT.hid.push(o);}} /* things loaded after passthrough began (e.g. a character) stay hidden until the lounge */if(!LIGHT.placed)ltPlace();
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;if(fade.phase==='out'){blackout.material.opacity=Math.min(1,fade.t/.45);if(fade.t>=.45){const cb=fade.cb;fade={t:0,phase:'in'};cb&&cb();}}
     else{blackout.material.opacity=Math.max(0,1-fade.t/.7);if(fade.t>=.7)fade=null;}}
   if(!LIGHT.on)return; // just switched to the lounge: the normal frame takes over next time
