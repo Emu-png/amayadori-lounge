@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05i</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05j</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05i</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05j</div>
   </div>
 </section>
 
@@ -2595,7 +2595,7 @@ function XR_OPT(){return ['local-floor','bounded-floor','hand-tracking'].concat(
 function wsRound(mat){const u={value:new THREE.Vector2(1,.5625)},ur={value:.035},uh={value:0};mat.userData.rs=u;mat.userData.rad=ur;mat.userData.hole=uh;
   mat.onBeforeCompile=sh=>{sh.uniforms.uRS=u;sh.uniforms.uRad=ur;sh.uniforms.uHole=uh;
   sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform vec2 uRS;uniform float uRad;uniform float uHole;\nvoid main() {').replace('#include <output_fragment>',
-  '{vec2 q=(vUv-.5)*uRS;float r=max(.0001,min(uRad,.2*min(uRS.x,uRS.y)));vec2 d=abs(q)-(uRS*.5-r);float e=length(max(d,0.))-r;diffuseColor.a*=1.-smoothstep(-.0012,.0012,e);}\n#include <output_fragment>')
+  '{vec2 q=(vUv-.5)*uRS;float r=max(.0001,min(uRad,.2*min(uRS.x,uRS.y)));vec2 d=abs(q)-(uRS*.5-r);float e=length(max(d,0.))+min(max(d.x,d.y),0.)-r;diffuseColor.a*=1.-smoothstep(-.0012,.0012,e);}\n#include <output_fragment>')
   .replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(uHole>.5)gl_FragColor=vec4(0.,0.,0.,gl_FragColor.a);');};
   mat.customProgramCacheKey=()=>'wsround2';mat.stencilWrite=true;mat.stencilRef=1;mat.stencilFunc=THREE.AlwaysStencilFunc;mat.stencilZPass=THREE.ReplaceStencilOp;return mat;}
 const wsRS=(S,w,h)=>{const u=S.mat.userData.rs;if(u){u.value.set(w,h);S.mat.userData.rad.value=S.curveR?0:.035;}}; // the curved wide screen keeps square corners
@@ -2765,7 +2765,7 @@ function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}ca
 const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
 function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
 function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
-function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(1.6,l+.9):Math.max(.7,l+.32);
+function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(2.2,l+1.4):Math.max(.7,l+.32);
   const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=wsMainW()*(vw&&vh?vh/vw:ultra?1440/5120:10/16);
   wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
 // how the Mac's screens are shown — chosen freely, also while connected (the Mac switches over)
@@ -2946,14 +2946,16 @@ function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenc
   rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
   for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
     const kind=want&&!S.curveR?'quad':''; /* the curved wide screen is drawn in WebGL: the cylinder media layer stayed empty on Quest */let L=XL.lay[i];
-    if(L&&(kind!==XL.kind[i]||L._src!==v.srcObject||L._vw!==v.videoWidth||L._vh!==v.videoHeight)){XL.dead.push(L);XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} // a new shape or a new stream: a new layer (one video can feed only one layer, so the old one is destroyed below)
     S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
     _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
-    if(kind&&!L){try{const tf=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
+    const now=performance.now(),k=S._xk||(S._xk={p:new V3(),q:new THREE.Quaternion(),w:0,h:0,t:0});
+    if(k.p.distanceTo(_xlP)>.002||k.q.angleTo(_xlQ)>.003||Math.abs(k.w-w)>.002||Math.abs(k.h-h)>.002){k.p.copy(_xlP);k.q.copy(_xlQ);k.w=w;k.h=h;k.t=now;}
+    const fits=v.videoWidth>0&&Math.abs(w/h-v.videoWidth/v.videoHeight)<.02*w/h,settled=now-k.t>350&&!S.held&&fits;
+    if(L&&(kind!==XL.kind[i]||L._src!==v.srcObject||L._vw!==v.videoWidth||L._vh!==v.videoHeight||L._t!==k.t)){XL.dead.push(L);XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} /* moved, resized, new shape or new stream: drop it (one video feeds one layer, so it is destroyed below) */
+    if(kind&&!L&&settled){try{const tf=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
         L=kind==='cyl'?XL.bind.createCylinderLayer(v,{space,layout:'mono',transform:tf,radius:R,centralAngle:w/R,aspectRatio:w/h}):XL.bind.createQuadLayer(v,{space,layout:'mono',transform:tf,width:w,height:h});
-        L._src=v.srcObject;L._vw=v.videoWidth;L._vh=v.videoHeight;XL.lay[i]=L;XL.kind[i]=kind;}catch(e){console.warn('layer',e);XL.fail++;L=null;}}
-    if(L){try{L.transform=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
-        if(kind==='cyl'){L.radius=R;L.centralAngle=w/R;L.aspectRatio=w/h;}else{L.width=w;L.height=h;}}catch(e){}list+=i;}
+        L._src=v.srcObject;L._vw=v.videoWidth;L._vh=v.videoHeight;L._t=k.t;XL.lay[i]=L;XL.kind[i]=kind;}catch(e){console.warn('layer',e);XL.fail++;L=null;}}
+    if(L)list+=i;
     xlHole(S,!!L);}
   if(list!==XL.list){XL.list=list;try{XL.sess.updateRenderState({layers:XL.lay.filter(Boolean).concat([proj])});}catch(e){console.warn('layers',e);XL.fail=3;}}
   if(XL.dead.length){const d=XL.dead;XL.dead=[];setTimeout(()=>{for(const L of d)try{L.destroy&&L.destroy();}catch(e){}},150); /* (window rAF does not run during a VR session) */}}
@@ -3581,7 +3583,7 @@ function wsFaceEye(S){const G=(S||SCR[0]).g,c=camera.getWorldPosition(new V3()),
 function wsFreeze(S){S=S||SCR[0];const f={pos:S.g.position.clone(),rot:S.g.rotation.clone()};if(S.idx===0)WS_FREE=f;else if(S.idx===1)WS2_FREE=f;else WS3_FREE=f;}
 const wsWKey=S=>S.idx===0?(WORK.layout==='ultra'?'wU':'w'):S.idx===1?'w2':'w3';
 function wsWidth(S){const D=Object.assign(WS_DEF(),WS_SAVE);return S.idx===0?wsMainW():(WS_SAVE[wsWKey(S)]||D.w);}
-function wsSetWidth(S,w){w=Math.round(clamp(w,.4,S.idx===0&&WORK.layout==='ultra'?4.5:2.6)*100)/100;WS_SAVE[wsWKey(S)]=w;wsLayout();}
+function wsSetWidth(S,w){w=Math.round(clamp(w,.4,S.idx===0&&WORK.layout==='ultra'?6:2.6)*100)/100;WS_SAVE[wsWKey(S)]=w;wsLayout();}
 /* ---------- grey "system" hands (Quest style): hand tracking drives every joint; with controllers a grey hand holds the grip ---------- */
 const HAND_URL='https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0/dist/profiles/generic-hand/';
 const HJ=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip','index-finger-metacarpal','index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip',
@@ -3684,11 +3686,11 @@ const WS_FLAT_GEO=wsScreen.geometry,WS_FLAT_BEZ=wsBezel.geometry;let wsCurveKey=
 function wsCurveGeo(w,R,g){g=g||new THREE.PlaneGeometry(1,1,96,1);const p=g.attributes.position,uv=g.attributes.uv;
   for(let i=0;i<p.count;i++){const ph=(uv.getX(i)-.5)*w/R;p.setX(i,R*Math.sin(ph)/w);p.setZ(i,R*(1-Math.cos(ph)));} // x is scaled by w afterwards, z is not
   p.needsUpdate=true;g.computeBoundingSphere();return g;}
-function wsApplyCurve(w){const S=SCR[0];
+function wsApplyCurve(w){const S=SCR[0];{const mm=WORK.layout==='ultra';if(wsVTex.generateMipmaps!==mm){wsVTex.generateMipmaps=mm;wsVTex.minFilter=mm?THREE.LinearMipmapLinearFilter:THREE.LinearFilter;wsVTex.needsUpdate=true;}}
   if(WORK.layout!=='ultra'){if(S.curveR){S.curveR=0;wsScreen.geometry.dispose();wsScreen.geometry=WS_FLAT_GEO;wsCurveKey='';}return;}
   const c=camera.getWorldPosition(new V3()),R=clamp(Math.hypot(wsGroup.position.x-c.x,wsGroup.position.z-c.z),.7,3),key=w.toFixed(3)+'|'+R.toFixed(2);if(key===wsCurveKey)return;
   wsCurveKey=key;wsScreen.geometry=wsCurveGeo(w,R,S.curveR?wsScreen.geometry:null);S.curveR=R;}
-const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||2.5):Object.assign(WS_DEF(),WS_SAVE).w;
+const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||3.2):Object.assign(WS_DEF(),WS_SAVE).w;
 const WSG={ray:null};window.__wsh=true;
 function wsHandleLayout(w,h,S){S=S||SCR[0];const R=S.curveR||0;S.handle.position.set(0,-h/2-.032,.002);
   for(const c of S.corners){const x=w/2+.012;if(R){const ph=x/R;c.position.set(c.userData.sd*R*Math.sin(ph),-h/2-.012,R*(1-Math.cos(ph))+.002);c.rotation.y=-c.userData.sd*ph;}else{c.position.set(c.userData.sd*x,-h/2-.012,.002);c.rotation.y=0;}}}
@@ -3729,10 +3731,10 @@ function wsRayStart(src){if(!WORK.on)return false;const r=wsRayFrom(src,_wr),obj
 function wsRayEnd(src){if(WSG.ray&&WSG.ray.src===src){const S=WSG.ray.S;WSG.ray=null;wsHold(S,false);wsFreeze(S);wsSaveNow();}}
 function wsRayUpdate(){const R=WSG.ray;if(!R)return;const r=wsRayFrom(R.src,_wr),G=R.S.g;
   if(R.kind==='move'){G.position.copy(r.ray.origin).addScaledVector(r.ray.direction,R.dist).add(R.off);wsFaceEye(R.S);wsFreeze(R.S);}
-  else{const n=new V3(0,0,1).applyQuaternion(G.quaternion),pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,G.position),pt=new V3();if(r.ray.intersectPlane(pl,pt)){const l=G.worldToLocal(pt);wsSetWidth(R.S,R.w0*Math.abs(l.x)/R.lx0);}}}
+  else{const n=new V3(0,0,1).applyQuaternion(G.quaternion),pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,G.position),pt=new V3();if(r.ray.intersectPlane(pl,pt)){const l=G.worldToLocal(pt),gain=R.S.curveR?3:1;wsSetWidth(R.S,R.w0*(1+(Math.abs(l.x)/R.lx0-1)*gain));}}} // the big curved screen: a small pointer movement is enough
 const _hvM=new THREE.Matrix4(),_hvR=new THREE.Ray(),_hvX=new V3();
 function wsCtlRay(c,r){_hvM.identity().extractRotation(c.matrixWorld);r.origin.setFromMatrixPosition(c.matrixWorld);r.direction.set(0,0,-1).applyMatrix4(_hvM);return r;}
-const wsCornerReach=(r,p)=>clamp(.06*r.origin.distanceTo(p),.07,.16); // a corner far away gets a bigger target
+const wsCornerReach=(r,p)=>clamp(.13*r.origin.distanceTo(p),.1,.4); // a corner far away gets a bigger target
 function wsHandleHover(){ // the bar grows / corners appear when a hand or pointer comes close
   for(const S of SCR){let near=false,cnr=false;if(WORK.on&&S.g.visible){for(const H of HANDS){if(!H.live)continue;const p=pinchPoint(H);if(!p)continue;const t=wsHitS(S,p);if(t==='bar')near=true;if(t&&t.startsWith('corner'))cnr=true;}
       if((WSG.ray&&WSG.ray.S===S)||HANDS.some(H=>H.grab&&H.grab.S===S))near=true;
