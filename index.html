@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-04l</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05a</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -156,7 +156,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="namebox" id="wsbox">
       <label>作業スペース：パソコンの画面をお店に持ち込む</label>
       <div class="row"><button id="wsstart" type="button" class="wsb">パソコンの画面をつなぐ</button><span class="status" id="wsstat"></span></div>
-      <div class="row"><button id="macpair" type="button" class="wsb">Mac とペアリング</button><span class="status" id="macstat"></span></div>
+      <div class="row"><button id="macpair" type="button" class="wsb">Mac とペアリング</button><label class="wsrem">映し方 <select id="macmode"><option value="mirror">Mac の画面をそのまま</option><option value="ultra">ウルトラワイド（曲面）</option><option value="dual">2画面</option><option value="triple">3画面</option></select></label><span class="status" id="macstat"></span></div>
       <div class="hint" id="machelp">Mac にアプリ「Amayadori Share」（<a href="https://github.com/Emu-png/amayadori-lounge/releases/download/mac-app/AmayadoriShare-mac.zip" target="_blank" rel="noopener" style="color:#ffc27a">ダウンロード</a>）を入れて起動しておくと、コードを入れなくても、VR の中で Mac の方を見て「Connect」を押すだけで Mac の画面が映ります。最初の1回だけ、Mac と同じ Wi-Fi でここの「Mac とペアリング」を押し、Mac に出る確認で「許可」を押してください。</div>
       <div class="row" hidden><label class="wsrem"><input type="checkbox" id="wsremote"> 外出先から使う（留守番モード）</label></div>
       <div class="hint" id="wsremhelp" hidden>パスワード <b id="wspass" class="wscode"></b> <button id="wsnewpass" type="button" class="wslink">作り直す</button><br>出かける前に、パソコンの送信ページで「外出先から見る（留守番モード）」を選び、このパスワードを入力して共有を始めておいてください。お店を開くと自動でつながります。</div>
@@ -179,7 +179,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-04l</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05a</div>
   </div>
 </section>
 
@@ -2554,7 +2554,7 @@ $('arbtn').addEventListener('click',async()=>{
 const WS_KEY='amayadori.ws';
 const WS_SAVE=(()=>{try{return JSON.parse(localStorage.getItem(WS_KEY))||{};}catch(e){return {};}})();
 const wsSaveNow=()=>{try{localStorage.setItem(WS_KEY,JSON.stringify(WS_SAVE));}catch(e){}};
-Object.assign(WORK,{code:null,peer:null,call:null,call2:null,conn:null,live:false,live2:false,status:'',calib:false});
+Object.assign(WORK,{code:null,peer:null,call:null,call2:null,conn:null,live:false,live2:false,live3:false,call3:null,layout:'mirror',status:'',calib:false});
 if(!/^\d{6}$/.test(WS_SAVE.code||'')){WS_SAVE.code=String(Math.floor(100000+Math.random()*900000));wsSaveNow();}
 WORK.code=WS_SAVE.code;
 const WS_PASS_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2620,17 +2620,17 @@ const wsHole=new THREE.Mesh(wsHoleGeo,wsHoleMat);wsHole.renderOrder=999;wsHole.f
 let xrMode='vr';
 function WS_DEF(){return {d:.8,w:.95,y:renderer.xr.isPresenting?-.14:0,hx:0,hy:.86,hz:-.36,hyaw:0,hw:.82,hd:.46};}
 function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr.isPresenting,eye=xr?1.2:(SPACES[space].seats[seatIdx].eye||1.32);
-  const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,asp=WORK.live&&vw&&vh?vh/vw:9/16,w=D.w,h=w*asp;
+  const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,asp=WORK.live&&vw&&vh?vh/vw:9/16,w=window.__wsh?wsMainW():D.w,h=w*asp;
   if(!WS_ANCHOR.set)wsAnchorNow();
   if(WS_FREE){wsGroup.position.copy(WS_FREE.pos);wsGroup.rotation.copy(WS_FREE.rot);}else{
   const fw=new V3(-Math.sin(WS_ANCHOR.yaw),0,-Math.cos(WS_ANCHOR.yaw));wsGroup.position.copy(WS_ANCHOR.p).addScaledVector(fw,D.d);wsGroup.position.y=WS_ANCHOR.p.y+D.y;
   wsGroup.rotation.set(Math.atan2(D.y,D.d),WS_ANCHOR.yaw,0);} // squarely facing the eye: no keystone
-  wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);
-  const vis=wsBtns.filter(b=>!b.ar||xrMode==='ar'||!!window.__xrPT);const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
+  wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);if(window.__wsh)wsApplyCurve(w);
+  const vis=wsBtns.filter(b=>(!b.ar||xrMode==='ar'||!!window.__xrPT)&&(!b.show||b.show()));const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
   wsCap.mesh.position.set(0,h/2+.06,0);if(window.__wsh)ws2Layout();
   const hk=WS_SAVE.holeK||1;wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw*hk,1,D.hd*hk);wsHoleMat.uniforms.uSize.value.set(D.hw*hk,D.hd*hk);
   wsHoleMat.uniforms.uStrength.value=WS_SAVE.holeA==null?1:WS_SAVE.holeA;ptPanel.position.set(0,-h/2-.2,.005);}
-function wsAnchorNow(){WS_FREE=null;if(window.__wsh)WS2_FREE=null;rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+function wsAnchorNow(){WS_FREE=null;if(window.__wsh){WS2_FREE=null;WS3_FREE=null;}rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   WS_ANCHOR.p.copy(cp);WS_ANCHOR.yaw=Math.atan2(-f.x,-f.z);WS_ANCHOR.set=true;}
 function wsRecenter(){wsAnchorNow();wsLayout();}
 function wsRefresh(){if(LIGHT.on)wsGroup.visible=WORK.live;wsScreenMat.map=WORK.live?wsVTex:wsPhTex;wsScreenMat.needsUpdate=true;if(!WORK.live)wsDrawPh();wsLayout();wsUpdateMenu();}
@@ -2645,8 +2645,9 @@ async function wsStart(){
   WS_SAVE.on=true;wsSaveNow();wsSetStatus('準備中…');
   const pid=await wsPeerId();if(WORK.peer&&!WORK.peer.destroyed)return;const p=new Peer(pid,{debug:0});WORK.peer=p;wsUpdateMenu();
   p.on('open',()=>wsSetStatus(WORK.live?'接続中：パソコンの画面を受信しています':(WS_SAVE.remote?'待機中（留守番モード）：自宅のパソコンからの接続を待っています':'待機中：パソコンからの接続を待っています')));
-  p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',async d=>{if(d&&d.challenge&&crypto.subtle){try{conn.send({auth:await wsHmac(WS_SAVE.remote?WS_SAVE.rpass:WORK.code,String(d.challenge))});}catch(e){}return;}if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
-  p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
+  p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',async d=>{if(d&&d.challenge&&crypto.subtle){try{conn.send({auth:await wsHmac(WS_SAVE.remote?WS_SAVE.rpass:WORK.code,String(d.challenge))});}catch(e){}return;}if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;WORK.live3=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
+  p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(call.metadata&&call.metadata.slot===2){wsCall3(call);return;}
+    WORK.layout=(call.metadata&&call.metadata.layout)||'mirror';if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
     call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
       const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});
       if(!WORK.on&&active)toggleWork();MAC.wait=false;if(MAC.place){MAC.place=false;macPlaceScreen();}macRedraw();});
@@ -2689,7 +2690,7 @@ function updateWork(dt){wsCap.mesh.visible=WORK.on&&renderer.xr.isPresenting&&ca
 {$('wscode').textContent=WORK.code.slice(0,3)+' '+WORK.code.slice(3);$('wsurl').textContent=WS_URL;
  $('wsstart').addEventListener('click',()=>wsStart());$('wsnew').addEventListener('click',()=>wsNewCode());
  const remSync=()=>{$('wsremote').checked=!!WS_SAVE.remote;$('wsremhelp').hidden=!WS_SAVE.remote;$('wspass').textContent=wsPassFmt();wsDrawPh();};remSync();
- const wsRestart=()=>{if(WORK.peer){try{WORK.peer.destroy();}catch(e){}WORK.peer=null;}WORK.live=false;WORK.live2=false;wsRefresh();wsStart();};
+ const wsRestart=()=>{if(WORK.peer){try{WORK.peer.destroy();}catch(e){}WORK.peer=null;}WORK.live=false;WORK.live2=false;WORK.live3=false;wsRefresh();wsStart();};
  $('wsremote').addEventListener('change',e=>{WS_SAVE.remote=e.target.checked;wsSaveNow();remSync();wsRestart();});
  $('wsnewpass').addEventListener('click',()=>{WS_SAVE.rpass=wsMakePass();wsSaveNow();remSync();if(WS_SAVE.remote)wsRestart();});
  if(WS_SAVE.on)setTimeout(wsStart,800);wsDrawPh();wsLayout();}
@@ -2730,26 +2731,37 @@ async function macPoll(){if(!macPaired()||!renderer.xr.isPresenting)return;
   c.on('data',async d=>{if(MAC.conn!==c||!d||typeof d!=='object')return;
     if(d.challenge){try{c.send({auth:await wsHmac(key,'vr:'+d.challenge),name:macDevName()});}catch(e){}return;}
     if(d.ready){MAC.ready=true;MAC.name=String(d.name||WS_SAVE.mac.name||'Mac').slice(0,30);macRedraw();return;}
+    if(d.fail==='vdisplay'){caption('（この Mac では仮想の画面を作れなかったので、Mac の画面をそのまま映します）',8);return;}
     if(d.fail){MAC.wait=false;MAC.place=false;macRedraw();caption(d.fail==='perm'?'（Mac で画面収録が許可されていません。Mac のシステム設定 →「プライバシーとセキュリティ」→「画面収録」で Amayadori Share をオンにしてください）':'（Mac の画面を取り込めませんでした）',10);return;}
-    if(d.bye){WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();wsSetStatus('待機中：Mac 側で共有が止まりました');macRedraw();}});
+    if(d.bye){WORK.live=false;WORK.live2=false;WORK.live3=false;ws2Layout();wsRefresh();wsSetStatus('待機中：Mac 側で共有が止まりました');macRedraw();}});
   c.on('close',()=>{if(MAC.conn!==c)return;MAC.conn=null;MAC.ready=false;MAC.wait=false;MAC.next=performance.now()+2000;macRedraw();});
   c.on('error',()=>{});}
-function macConnect(){if(!MAC.conn||!MAC.conn.open||!MAC.ready)return;MAC.wait=true;MAC.place=true;macRedraw();try{MAC.conn.send({connect:true});}catch(e){}
+function macConnect(){if(!MAC.conn||!MAC.conn.open||!MAC.ready)return;MAC.wait=true;MAC.place=true;macRedraw();try{MAC.conn.send({connect:true,mode:macMode()});}catch(e){}
   setTimeout(()=>{if(MAC.wait){MAC.wait=false;MAC.place=false;macRedraw();caption('（Mac から画面が届きませんでした。もう一度「Connect」を押してください）',6);}},20000);}
 function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}catch(e){}
-  for(const k of ['call','call2'])if(WORK[k]){try{WORK[k].close();}catch(e){}WORK[k]=null;}
-  WORK.live=false;WORK.live2=false;ws2Layout();wsRefresh();macRedraw();}
+  for(const k of ['call','call2','call3'])if(WORK[k]){try{WORK[k].close();}catch(e){}WORK[k]=null;}
+  WORK.live=false;WORK.live2=false;WORK.live3=false;ws2Layout();wsRefresh();macRedraw();}
 // where the Mac is: just behind and above the keyboard (the spot set with 「手元の窓を合わせる」 / 「Mac の位置を合わせる」)
 const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
 function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
 function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
-function macPlaceScreen(){const D=Object.assign(WS_DEF(),WS_SAVE),kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=Math.max(.7,l+.32);
-  const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=D.w*(vw&&vh?vh/vw:10/16);
+function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(1.05,l+.5):Math.max(.7,l+.32);
+  const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=wsMainW()*(vw&&vh?vh/vw:ultra?1440/5120:10/16);
   wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
+// how the Mac's screens are shown — chosen freely, also while connected (the Mac switches over)
+const MAC_MODES=[['mirror','そのまま','Mac の画面をそのまま'],['ultra','ワイド','ウルトラワイド（曲面）'],['dual','2画面','2画面'],['triple','3画面','3画面']];
+const macMode=()=>MAC_MODES.some(m=>m[0]===WS_SAVE.macMode)?WS_SAVE.macMode:'mirror';
+const macModeName=()=>(MAC_MODES.find(m=>m[0]===macMode())||MAC_MODES[0])[2];
+const macModeBtns=[];
+function macSetMode(m){if(!MAC_MODES.some(x=>x[0]===m))return;WS_SAVE.macMode=m;wsSaveNow();const sel=$('macmode');if(sel)sel.value=m;macModeBtns.forEach(b=>b.redraw());macRedraw();
+  if(WORK.live&&MAC.conn&&MAC.conn.open&&MAC.ready)macConnect();}
+const macModeDraw=(m,label)=>(g,W,H,hov)=>{const on=macMode()===m;glass(g,W,H,H/2,hov||on,on?'#7ae0ff':'#98a0bd');glassText(g,label,W/2,H/2,H*.38,on?700:500,on?'#ffffff':'rgba(255,255,255,.75)','center');};
 const macBtn=makeButton(.24,.095,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,MAC.wait?'接続中…':'Connect',W/2,H*.4,H*.34,700,'#ffffff','center');
-  glassText(g,MAC.name||'Mac',W/2,H*.74,H*.17,500,'rgba(235,245,255,.85)','center');},()=>macConnect());
+  glassText(g,(MAC.name||'Mac')+' ・ '+macModeName(),W/2,H*.74,H*.16,500,'rgba(235,245,255,.85)','center');},()=>macConnect());
 macBtn.mesh.visible=false;macBtn.mesh.userData.noFreeze=true;scene.add(macBtn.mesh);
-let macDrawn='';function macRedraw(){macBtn.redraw();ltRedraw();}
+MAC_MODES.forEach(([m,l])=>{const b=makeButton(.105,.042,macModeDraw(m,l),()=>macSetMode(m));b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);macModeBtns.push(b);});
+{const b=makeButton(.105,.042,wsSmallDraw('切断','#ff7ab6'),()=>macStop());b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);}
+let macBarLive=null;function macRedraw(){macBtn.redraw();ltRedraw();const k=MAC.ready&&WORK.live;if(k!==macBarLive){macBarLive=k;wsLayout();}}
 function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
   let show=false;const xr=renderer.xr.isPresenting;
   if(xr&&MAC.ready&&!WORK.live&&!WORK.calib&&(LIGHT.on||active)){macTarget(_mk);const c=camera.getWorldPosition(_mc);_mf.set(0,0,-1).applyQuaternion(camera.getWorldQuaternion(_mq));
@@ -2762,6 +2774,7 @@ const ltStat=makeButton(.62,.064,(g,W,H)=>{glass(g,W,H,H*.3,false,'#7ae0ff');let
   const lines=[];let line='';for(const ch of t){if(g.measureText(line+ch).width>W-H*.7){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
   lines.slice(0,2).forEach((l,i,a)=>glassText(g,l,H*.35,a.length===1?H/2:H*(.3+i*.4),H*.28,500,'#eef6ff'));},null);
 ltStat.mesh.position.set(0,.075,0);ltBar.add(ltStat.mesh);
+MAC_MODES.forEach(([m,l],i)=>{const b=makeButton(.14,.044,macModeDraw(m,l),()=>macSetMode(m));b.mesh.position.set((i-1.5)*.15,.15,0);ltBar.add(b.mesh);macModeBtns.push(b);});
 const LT_BTNS=[[()=>macPaired()?'ペアリングし直す':'Mac とペアリング','#7ae0ff',()=>macPair(),()=>!WORK.live],
   ['Mac の位置を合わせる','#ffc27a',()=>{WORK.calib=true;caption('（右手のコントローラーを Mac のキーボードの中央に置き、手前に向けたままトリガーを引いてください）',10);},()=>!WORK.live],
   ['切断','#ff7ab6',()=>macStop(),()=>WORK.live],
@@ -2771,7 +2784,7 @@ function ltLayout(){const vis=ltBtns.filter(b=>b.show());ltBtns.forEach(b=>b.mes
 let ltLast='';function ltRedraw(){if(!LIGHT.on)return;ltLayout();ltBtns.forEach(b=>b.redraw());ltStat.redraw();ltLast='';}
 function ltPlace(){camLocalFix();const c=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));f.y=0;
   if(f.lengthSq()<1e-4)f.set(0,0,-1);f.normalize();ltBar.position.copy(c).addScaledVector(f,.5);ltBar.position.y=c.y-.36;ltBar.lookAt(c);LIGHT.placed=true;}
-const LT_KEEP=()=>new Set([rig,wsGroup,ws2Group,macBtn.mesh,ltBar,...controllers.map(c=>c.userData.dot)]);
+const LT_KEEP=()=>new Set([rig,wsGroup,ws2Group,ws3Group,macBtn.mesh,ltBar,...controllers.map(c=>c.userData.dot)]);
 async function enterLight(){
   try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
     renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(1);await renderer.xr.setSession(s);
@@ -2782,7 +2795,7 @@ async function enterLight(){
     WORK.on=true;WORK.hidePanel=true;wsHole.visible=false;ltBar.visible=true;wsStart();wsRefresh();ltRedraw();MAC.next=0;MAC.pollT=0;
     s.addEventListener('end',()=>{if(WORK.live)macStop();LIGHT.on=false;for(const o of LIGHT.hid)o.visible=true;LIGHT.hid=[];scene.background=LIGHT.bg;scene.fog=LIGHT.fog;rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);
       if(LIGHT.audio&&audio.ctx)audio.ctx.resume().catch(()=>{});ltBar.visible=false;macBtn.mesh.visible=false;MAC.a=0;
-      xrMode='vr';window.__xrAR=false;WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;wsHole.visible=false;layoutMenu();
+      xrMode='vr';window.__xrAR=false;WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;ws3Group.visible=false;wsHole.visible=false;layoutMenu();
       camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='画面だけモードを開始できませんでした（'+e.message+'）';}}
 function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
@@ -2793,6 +2806,7 @@ function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   renderer.render(scene,camera);camLocalFix();}
 $('ltbtn').addEventListener('click',enterLight);
 $('macpair').addEventListener('click',()=>macPair());
+$('macmode').value=macMode();$('macmode').addEventListener('change',e=>macSetMode(e.target.value));
 if(macPaired())macSay('ペアリング済み：'+WS_SAVE.mac.name);
 
 /* ---------- arrival ---------- */
@@ -3399,9 +3413,10 @@ function handRelease(H){const g=H.grab;if(!g)return;H.grab=null;
   if(g.type==='drink'&&drinkObj){scene.attach(drinkObj);placeDrink();}
   if(g.S){wsHold(g.S,false);wsFreeze(g.S);wsSaveNow();for(const o of HANDS)if(o.grab&&o.grab.type==='screen'&&o.grab.S===g.S){o.grab.paused=false;const q=pinchPoint(o);if(q)o.grab.off=g.S.g.position.clone().sub(q);}}}
 function wsFaceEye(S){const G=(S||SCR[0]).g,c=camera.getWorldPosition(new V3()),s=G.position;G.rotation.set(Math.atan2(s.y-c.y,Math.hypot(c.x-s.x,c.z-s.z)),Math.atan2(c.x-s.x,c.z-s.z),0);}
-function wsFreeze(S){S=S||SCR[0];const f={pos:S.g.position.clone(),rot:S.g.rotation.clone()};if(S.idx===0)WS_FREE=f;else WS2_FREE=f;}
-function wsWidth(S){const D=Object.assign(WS_DEF(),WS_SAVE);return S.idx===0?D.w:(WS_SAVE.w2||D.w);}
-function wsSetWidth(S,w){w=Math.round(clamp(w,.4,2.6)*100)/100;if(S.idx===0)WS_SAVE.w=w;else WS_SAVE.w2=w;wsLayout();}
+function wsFreeze(S){S=S||SCR[0];const f={pos:S.g.position.clone(),rot:S.g.rotation.clone()};if(S.idx===0)WS_FREE=f;else if(S.idx===1)WS2_FREE=f;else WS3_FREE=f;}
+const wsWKey=S=>S.idx===0?(WORK.layout==='ultra'?'wU':'w'):S.idx===1?'w2':'w3';
+function wsWidth(S){const D=Object.assign(WS_DEF(),WS_SAVE);return S.idx===0?wsMainW():(WS_SAVE[wsWKey(S)]||D.w);}
+function wsSetWidth(S,w){w=Math.round(clamp(w,.4,S.idx===0&&WORK.layout==='ultra'?4.5:2.6)*100)/100;WS_SAVE[wsWKey(S)]=w;wsLayout();}
 /* ---------- grey "system" hands (Quest style): hand tracking drives every joint; with controllers a grey hand holds the grip ---------- */
 const HAND_URL='https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0/dist/profiles/generic-hand/';
 const HJ=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip','index-finger-metacarpal','index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip',
@@ -3483,22 +3498,54 @@ const ws2ScreenMat=new THREE.MeshBasicMaterial({map:ws2Tex,toneMapped:false,fog:
 const ws2Screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),ws2ScreenMat);ws2Screen.renderOrder=21;ws2Group.add(ws2Screen);
 const ws2Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws2Bezel.renderOrder=20;ws2Bezel.position.z=-.002;ws2Group.add(ws2Bezel);
 const _h2=wsMakeHandles(ws2Group);let WS2_FREE=null;
+// the third screen (3画面: on the left)
+const ws3Video=document.createElement('video');ws3Video.muted=true;ws3Video.playsInline=true;ws3Video.autoplay=true;ws3Video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(ws3Video);
+const ws3Tex=new THREE.VideoTexture(ws3Video);ws3Tex.minFilter=THREE.LinearFilter;ws3Tex.magFilter=THREE.LinearFilter;ws3Tex.generateMipmaps=false;ws3Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const ws3Group=new THREE.Group();ws3Group.userData.noFreeze=true;ws3Group.visible=false;ws3Group.rotation.order='YXZ';scene.add(ws3Group);
+const ws3ScreenMat=new THREE.MeshBasicMaterial({map:ws3Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true});
+const ws3Screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),ws3ScreenMat);ws3Screen.renderOrder=21;ws3Group.add(ws3Screen);
+const ws3Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws3Bezel.renderOrder=20;ws3Bezel.position.z=-.002;ws3Group.add(ws3Bezel);
+const _h3=wsMakeHandles(ws3Group);let WS3_FREE=null;
 const SCR=[{idx:0,g:wsGroup,scr:wsScreen,mat:wsScreenMat,bez:wsBezel,handle:wsHandle,corners:wsCorners,held:0,near:0},
-           {idx:1,g:ws2Group,scr:ws2Screen,mat:ws2ScreenMat,bez:ws2Bezel,handle:_h2.handle,corners:_h2.corners,held:0,near:0}];
+           {idx:1,g:ws2Group,scr:ws2Screen,mat:ws2ScreenMat,bez:ws2Bezel,handle:_h2.handle,corners:_h2.corners,held:0,near:0},
+           {idx:2,g:ws3Group,scr:ws3Screen,mat:ws3ScreenMat,bez:ws3Bezel,handle:_h3.handle,corners:_h3.corners,held:0,near:0}];
+function wsCall3(call){if(WORK.call3&&WORK.call3!==call)try{WORK.call3.close();}catch(e){}WORK.call3=call;call.answer();
+  call.on('stream',s=>{ws3Video.srcObject=s;ws3Video.play().catch(()=>{});WORK.live3=true;WS3_FREE=null;ws2Layout();
+    const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call3===call){WORK.live3=false;ws2Layout();}});});
+  call.on('close',()=>{if(WORK.call3===call){WORK.live3=false;ws2Layout();}});}
+// ウルトラワイド: the main screen bends round you (a slice of a cylinder centred on your eyes)
+const WS_FLAT_GEO=wsScreen.geometry,WS_FLAT_BEZ=wsBezel.geometry;let wsCurveKey='';
+function wsCurveGeo(w,R){const g=new THREE.PlaneGeometry(1,1,64,1),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const ph=p.getX(i)*w/R;p.setX(i,R*Math.sin(ph)/w);p.setZ(i,R*(1-Math.cos(ph)));} // x is scaled by w afterwards, z is not
+  p.needsUpdate=true;g.computeBoundingSphere();return g;}
+function wsApplyCurve(w){const S=SCR[0];
+  if(WORK.layout!=='ultra'){if(S.curveR){S.curveR=0;wsScreen.geometry.dispose();wsBezel.geometry.dispose();wsScreen.geometry=WS_FLAT_GEO;wsBezel.geometry=WS_FLAT_BEZ;wsCurveKey='';}return;}
+  const c=camera.getWorldPosition(new V3()),R=clamp(Math.hypot(wsGroup.position.x-c.x,wsGroup.position.z-c.z),.7,3),key=w.toFixed(3)+'|'+R.toFixed(2);if(key===wsCurveKey)return;
+  if(S.curveR){wsScreen.geometry.dispose();wsBezel.geometry.dispose();}wsCurveKey=key;S.curveR=R;wsScreen.geometry=wsCurveGeo(w,R);wsBezel.geometry=wsCurveGeo(w+.03,R+.002);}
+const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||1.9):Object.assign(WS_DEF(),WS_SAVE).w;
 const WSG={ray:null};window.__wsh=true;
-function wsHandleLayout(w,h,S){S=S||SCR[0];S.handle.position.set(0,-h/2-.032,.002);for(const c of S.corners)c.position.set(c.userData.sd*(w/2+.012),-h/2-.012,.002);}
-function ws2Layout(){const on=WORK.on&&WORK.live2;ws2Group.visible=on;if(!on)return;
+function wsHandleLayout(w,h,S){S=S||SCR[0];const R=S.curveR||0;S.handle.position.set(0,-h/2-.032,.002);
+  for(const c of S.corners){const x=w/2+.012;if(R){const ph=x/R;c.position.set(c.userData.sd*R*Math.sin(ph),-h/2-.012,R*(1-Math.cos(ph))+.002);c.rotation.y=-c.userData.sd*ph;}else{c.position.set(c.userData.sd*x,-h/2-.012,.002);c.rotation.y=0;}}}
+function ws2Layout(){ws2LayoutOnly();ws3Layout();}
+function ws2LayoutOnly(){const on=WORK.on&&WORK.live2;ws2Group.visible=on;if(!on)return;
   const w2=WS_SAVE.w2||Object.assign(WS_DEF(),WS_SAVE).w,vw=ws2Video.videoWidth,vh=ws2Video.videoHeight,h2=w2*(vw&&vh?vh/vw:9/16);
   ws2Screen.scale.set(w2,h2,1);ws2Bezel.scale.set(w2+.03,h2+.03,1);wsHandleLayout(w2,h2,SCR[1]);
   if(WS2_FREE){ws2Group.position.copy(WS2_FREE.pos);ws2Group.rotation.copy(WS2_FREE.rot);return;}
   // beside the main screen, turned in a little towards you
-  wsGroup.updateMatrixWorld(true);const w=wsScreen.scale.x,a=.35,c=new V3(w/2+.05+(w2/2)*Math.cos(a),0,(w2/2)*Math.sin(a));
+  wsGroup.updateMatrixWorld(true);const w=wsScreen.scale.x,a=WORK.layout==='triple'?.42:.35,c=new V3(w/2+.05+(w2/2)*Math.cos(a),0,(w2/2)*Math.sin(a));
   ws2Group.position.copy(wsGroup.localToWorld(c));ws2Group.quaternion.copy(wsGroup.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),-a));}
 ws2Video.addEventListener('resize',ws2Layout);ws2Video.addEventListener('loadedmetadata',ws2Layout);
-function wsHitS(S,p){const l=S.g.worldToLocal(p.clone());if(Math.abs(l.z)>.09)return null;
+function ws3Layout(){const on=WORK.on&&WORK.live3;ws3Group.visible=on;if(!on)return; // mirror image of the second screen: on the left, turned in
+  const w3=WS_SAVE.w3||Object.assign(WS_DEF(),WS_SAVE).w,vw=ws3Video.videoWidth,vh=ws3Video.videoHeight,h3=w3*(vw&&vh?vh/vw:9/16);
+  ws3Screen.scale.set(w3,h3,1);ws3Bezel.scale.set(w3+.03,h3+.03,1);wsHandleLayout(w3,h3,SCR[2]);
+  if(WS3_FREE){ws3Group.position.copy(WS3_FREE.pos);ws3Group.rotation.copy(WS3_FREE.rot);return;}
+  wsGroup.updateMatrixWorld(true);const w=wsScreen.scale.x,a=WORK.layout==='triple'?.42:.35,c=new V3(-(w/2+.05+(w3/2)*Math.cos(a)),0,(w3/2)*Math.sin(a));
+  ws3Group.position.copy(wsGroup.localToWorld(c));ws3Group.quaternion.copy(wsGroup.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),a));}
+ws3Video.addEventListener('resize',ws2Layout);ws3Video.addEventListener('loadedmetadata',ws2Layout);
+function wsHitS(S,p){const l=S.g.worldToLocal(p.clone()),R=S.curveR||0;let lx=l.x,lz=l.z;if(R){const ph=Math.asin(clamp(l.x/R,-1,1));lx=ph*R;lz=l.z-R*(1-Math.cos(ph));}if(Math.abs(lz)>.09)return null;
   if(Math.abs(l.x-S.handle.position.x)<.11&&Math.abs(l.y-S.handle.position.y)<.045)return 'bar';
   for(const c of S.corners)if(Math.hypot(l.x-c.position.x,l.y-c.position.y)<.065)return c.userData.sd<0?'cornerL':'cornerR';
-  if(Math.abs(l.x)<S.scr.scale.x/2+.02&&Math.abs(l.y)<S.scr.scale.y/2+.02)return 'screen';return null;}
+  if(Math.abs(lx)<S.scr.scale.x/2+.02&&Math.abs(l.y)<S.scr.scale.y/2+.02)return 'screen';return null;}
 function wsHitAll(p){let best=null;for(const S of SCR){if(!S.g.visible)continue;const t=wsHitS(S,p);if(t&&(!best||t!=='screen'))best={S,t};if(best&&best.t!=='screen')break;}return best;}
 function wsHit(p){const h=wsHitAll(p);return h?h.t:null;}
 function wsHold(S,on){if(typeof S==='boolean'){on=S;S=SCR[0];}S.held=Math.max(0,S.held+(on?1:-1));const t=S.held>0;S.mat.opacity=t?.45:1;S.bez.material.opacity=t?.35:1;if(t)wsFreeze(S);}

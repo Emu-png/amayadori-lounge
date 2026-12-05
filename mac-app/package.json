@@ -34,7 +34,8 @@
       "identity": null,
       "extendInfo": {
         "LSUIElement": true
-      }
+      },
+      "x64ArchFiles": "Contents/Resources/vdisplay"
     },
     "extraResources": [
       {
