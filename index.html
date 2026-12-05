@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05l</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05m</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05l</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05m</div>
   </div>
 </section>
 
@@ -2764,7 +2764,7 @@ function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}ca
 // where the Mac is: just behind and above the keyboard (the spot set with 「手元の窓を合わせる」 / 「Mac の位置を合わせる」)
 const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
 function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
-function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
+function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.16;out.z+=dz/l*.16;out.y+=.245;return out;} // just above the top edge of the laptop's screen
 function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(2.2,l+1.4):Math.max(.7,l+.32);
   const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=wsMainW()*(vw&&vh?vh/vw:ultra?1440/5120:10/16);
   wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
@@ -2778,8 +2778,14 @@ function macSetScale(k){WS_SAVE.uScale=k;wsSaveNow();macRedraw();if(WORK.live&&M
 function macSetMode(m){if(!MAC_MODES.some(x=>x[0]===m))return;WS_SAVE.macMode=m;wsSaveNow();const sel=$('macmode');if(sel)sel.value=m;macModeBtns.forEach(b=>b.redraw());macRedraw();
   if(WORK.live&&MAC.conn&&MAC.conn.open&&MAC.ready)macConnect();}
 const macModeDraw=(m,label)=>(g,W,H,hov)=>{const on=macMode()===m;glass(g,W,H,H/2,hov||on,on?'#7ae0ff':'#98a0bd');glassText(g,label,W/2,H/2,H*.38,on?700:500,on?'#ffffff':'rgba(255,255,255,.75)','center');};
-const macBtn=makeButton(.24,.095,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,MAC.wait?'接続中…':'Connect',W/2,H*.4,H*.34,700,'#ffffff','center');
-  glassText(g,(MAC.name||'Mac')+' ・ '+macModeName(),W/2,H*.74,H*.16,500,'rgba(235,245,255,.85)','center');},()=>macConnect());
+/* Connect (like Vision Pro): a small pill with a close button, just above the Mac's own screen; nothing else on it */
+const macPillBg=(g,W,H,hov)=>{rrPath(g,1,1,W-2,H-2,H/2);g.fillStyle=hov?'rgba(120,122,132,.82)':'rgba(58,58,66,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=Math.max(1,H*.03);g.stroke();}; /* Vision Pro's dark glass */
+const macBtn=makeButton(.076,.021,(g,W,H,hov)=>{macPillBg(g,W,H,hov);const t=MAC.wait?'接続中…':'Connect',fs=H*.5;g.font=`600 ${fs}px ${JPFONT}`;const tw=g.measureText(t).width,iw=H*.62,x0=(W-(iw+H*.22+tw))/2,cy=H/2;
+  g.strokeStyle='#ffffff';g.lineWidth=H*.06;g.lineJoin='round';rrPath(g,x0+iw*.12,cy-iw*.32,iw*.76,iw*.5,iw*.06);g.stroke(); /* laptop icon */
+  g.beginPath();g.moveTo(x0,cy+iw*.3);g.lineTo(x0+iw,cy+iw*.3);g.stroke();glassText(g,t,x0+iw+H*.22,cy,fs,600,'#ffffff','left');},()=>macConnect());
+const macX=makeButton(.021,.021,(g,W,H,hov)=>{macPillBg(g,W,H,hov);g.strokeStyle='#ffffff';g.lineWidth=H*.08;g.lineCap='round';const r=H*.2;g.beginPath();g.moveTo(W/2-r,H/2-r);g.lineTo(W/2+r,H/2+r);g.moveTo(W/2+r,H/2-r);g.lineTo(W/2-r,H/2+r);g.stroke();},()=>{MAC.noAsk=true;MAC.noAskT=0;});
+for(const b of [macBtn,macX]){b.c.width*=4;b.c.height*=4;b.redraw();} /* small on the Mac, so drawn densely: crisp text */
+macX.mesh.position.set(-.076/2-.006-.021/2,0,0);macBtn.mesh.add(macX.mesh);
 macBtn.mesh.visible=false;macBtn.mesh.userData.noFreeze=true;scene.add(macBtn.mesh);
 MAC_MODES.forEach(([m,l])=>{const b=makeButton(.105,.042,macModeDraw(m,l),()=>macSetMode(m));b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);macModeBtns.push(b);});
 {const b=makeButton(.105,.042,wsSmallDraw('切断','#ff7ab6'),()=>macStop());b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);}
@@ -2789,8 +2795,9 @@ function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
   let show=false;const xr=renderer.xr.isPresenting;
   if(xr&&MAC.ready&&!WORK.live&&!WORK.calib&&(LIGHT.on||active)){macTarget(_mk);const c=camera.getWorldPosition(_mc);_mf.set(0,0,-1).applyQuaternion(camera.getWorldQuaternion(_mq));
     _md.copy(_mk).sub(c).normalize();const ang=Math.acos(clamp(_mf.dot(_md),-1,1));show=MAC.wait||ang<(MAC.gaze?.6:.42);} // looking at the Mac (with a little hysteresis)
+  if(MAC.noAsk){if(!show&&(MAC.noAskT+=dt)>1.5)MAC.noAsk=false;else if(show)MAC.noAskT=0;show=show&&MAC.wait;} // closed with ×: back after looking away for a moment
   MAC.gaze=show;MAC.a+=((show?1:0)-MAC.a)*Math.min(1,dt*7);const m=macBtn.mesh;m.visible=MAC.a>.03;
-  if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
+  if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;macX.mesh.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
 /* ---------- 画面だけモード: the real room (passthrough) with only the Mac screen(s) floating; nothing of the lounge is drawn or updated ---------- */
 const ltBar=new THREE.Group();ltBar.visible=false;ltBar.userData.noFreeze=true;scene.add(ltBar);
 const ltStat=makeButton(.5,.058,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,'⋯',W-H*.55,H/2,H*.4,700,'#ffffff','center');let t=capT>0&&captionText?captionText:macStatusText();g.font=`500 ${H*.28}px ${JPFONT}`;
