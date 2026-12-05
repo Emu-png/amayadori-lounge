@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05n</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05o</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05n</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05o</div>
   </div>
 </section>
 
@@ -2505,7 +2505,7 @@ function updateVRPointers(){
   const vis=hoverables.filter(visDeep);const used=new Set();
   for(const c of controllers){
     tmpM.identity().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
-    const hits=ray.intersectObjects(vis,false);const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
+    const hits=ray.intersectObjects(vis,false);hits.sort((p,q)=>(q.object.renderOrder-p.object.renderOrder)||(p.distance-q.distance)); /* what is drawn on top is what gets pointed at */const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
     c.userData.line.scale.z=hits.length?hits[0].distance:1.5;c.userData.dot.visible=!!hits.length;if(hits.length)c.userData.dot.position.copy(hits[0].point);
     if(c.userData.hover!==b){if(c.userData.hover&&!used.has(c.userData.hover)){c.userData.hover.hover=false;c.userData.hover.redraw();}c.userData.hover=b;if(b){b.hover=true;b.redraw();}}
     if(b)used.add(b);
@@ -2938,11 +2938,22 @@ function smTick(){if(!SM.open)return;const a=SM.anchor;if(!a||!visDeep(a)){smClo
 const scrPill=makeButton(.24,.042,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffffff');const n=WORK.live&&MAC.ready&&MAC.name?MAC.name:'パソコンの画面';
   let t=n;g.font=`600 ${H*.4}px ${JPFONT}`;while(g.measureText(t+'…  ›').width>W-H*.8&&t.length>2)t=t.slice(0,-1);glassText(g,(t===n?t:t+'…')+'  ›',W/2,H/2,H*.4,600,'#ffffff','center');},()=>smToggle(scrPill.mesh,-1));
 wsGroup.add(scrPill.mesh);window.__scrPill=scrPill;if(window.__wsh)wsLayout();
-/* ---------- environment bar (like Vision Pro's side tab bar): floats on its own to the left of the screens; round bubbles switch the real room <-> the lounge ---------- */
-const EVB={key:'',W:.12,IH:.125};
+/* ---------- environment button (like Vision Pro's side tab bar): one see-through round button floats on its own to the left of the PC screens; pressing it opens the round pictures of the real room / the lounges ---------- */
+const EVB={key:'',W:.1,IH:.108,B:.066,open:false};
 const envGroup=new THREE.Group();envGroup.visible=false;envGroup.userData.noFreeze=true;scene.add(envGroup);
 const envCv=document.createElement('canvas'),envTex=new THREE.CanvasTexture(envCv);
-const envBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:envTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));envBg.renderOrder=29;envBg.position.z=-.002;envGroup.add(envBg);
+const envBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:envTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));envBg.renderOrder=30;envBg.position.z=-.002;
+const envPop=new THREE.Group();envPop.visible=false;envGroup.add(envPop);envPop.add(envBg); /* the choices: opened by the button */
+/* the button's picture: a mountain landscape with a moon, in white on dark glass */
+const envIcon=makeButton(EVB.B,EVB.B,(g,W,H,hov)=>{const cx=W/2,cy=H/2,r=W/2-2,on=EVB.open;g.beginPath();g.arc(cx,cy,r,0,7);g.fillStyle=on?'rgba(255,255,255,.34)':hov?'rgba(90,92,104,.72)':'rgba(40,40,50,.5)';g.fill();
+  g.lineWidth=Math.max(1.5,W*.02);g.strokeStyle=`rgba(255,255,255,${on||hov?.55:.25})`;g.stroke();
+  const k=r*.56,base=cy+k*.62,tri=(x1,px,py,x2,a)=>{g.fillStyle=`rgba(255,255,255,${a})`;g.beginPath();g.moveTo(x1,base);g.lineTo(px,py);g.lineTo(x2,base);g.closePath();g.fill();};g.lineJoin='round';
+  tri(cx-k*.15,cx+k*.42,cy-k*.32,cx+k*1.02,.55); /* the far peak */
+  tri(cx-k*1.02,cx-k*.3,cy-k*.72,cx+k*.5,.97); /* the near peak */
+  g.strokeStyle=on?'rgba(150,150,160,.9)':'rgba(40,40,50,.85)';g.lineWidth=k*.09;g.lineCap='round';g.beginPath();g.moveTo(cx-k*.56,cy-k*.33);g.lineTo(cx-k*.4,cy-k*.22);g.lineTo(cx-k*.28,cy-k*.36);g.lineTo(cx-k*.14,cy-k*.24);g.lineTo(cx-k*.05,cy-k*.33);g.stroke(); /* snow line */
+  g.fillStyle='rgba(255,255,255,.95)';g.beginPath();g.arc(cx+k*.62,cy-k*.72,k*.17,0,7);g.fill(); /* moon */
+  },()=>{EVB.open=!EVB.open;envIcon.redraw();});
+envIcon.c.width*=4;envIcon.c.height*=4;envIcon.redraw();envIcon.mesh.renderOrder=31;envGroup.add(envIcon.mesh);
 const envCur=()=>LIGHT.on?'pt':space;
 function envSwitch(id){if(id==='pt'){if(!LIGHT.on)toPassthrough();}else if(LIGHT.on)toLounge(id);else if(space!==id)goSpace(id);}
 function envGo(id){EVB.want=id;EVB.wantT=performance.now();envSwitch(id);} // a press during a fade / wipe is kept and done right after it
@@ -2961,25 +2972,24 @@ const ENV_ITEMS=[['pt','パススルー'],['cafe','カフェ'],['bar','バー']]
   const b=makeButton(EVB.W*.92,EVB.IH*.96,(g,W,H,hov)=>{const cur=envCur()===id,r=W*.36,cx=W/2,cy=W*.43;
     g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();envArt(g,id,cx,cy,r);if(hov&&!cur){g.fillStyle='rgba(255,255,255,.14)';g.fillRect(0,0,W,H);}g.restore();
     g.beginPath();g.arc(cx,cy,r+(cur?W*.03:1),0,7);g.lineWidth=cur?W*.035:Math.max(1.5,W*.012);g.strokeStyle=cur?'#ffffff':`rgba(255,255,255,${hov?.75:.28})`;g.stroke();
-    glassText(g,label,cx,H*.885,H*.15,cur?700:500,cur?'#ffffff':'rgba(235,240,255,.82)','center');},()=>envGo(id));
+    glassText(g,label,cx,H*.885,H*.15,cur?700:500,cur?'#ffffff':'rgba(235,240,255,.82)','center');},()=>{envGo(id);EVB.open=false;envIcon.redraw();});
   b.c.width*=2;b.c.height*=2;b.redraw(); /* twice the usual canvas density: small round pictures and labels stay crisp */
-  b.id=id;b.__label=label;b.mesh.position.set(0,(1-i)*EVB.IH,0);envGroup.add(b.mesh);return b;});
-{const W=EVB.W+.016,H=ENV_ITEMS.length*EVB.IH+.016;envBg.scale.set(W,H,1);envCv.width=Math.round(W*1400);envCv.height=Math.round(H*1400);const g=envCv.getContext('2d'),cw=envCv.width,ch=envCv.height;
-  rrPath(g,2,2,cw-4,ch-4,cw/2-2);g.fillStyle='rgba(16,13,26,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=2;g.stroke();envTex.needsUpdate=true;}
+  b.mesh.renderOrder=31;b.id=id;b.__label=label;b.mesh.position.set((i-1)*EVB.W,0,0); /* over the other floating panels, and picked first */envPop.add(b.mesh);return b;});
+{const W=ENV_ITEMS.length*EVB.W+.016,H=EVB.IH+.016;envBg.scale.set(W,H,1);envPop.position.set(EVB.B/2+.012+W/2,0,.02);envCv.width=Math.round(W*1400);envCv.height=Math.round(H*1400);const g=envCv.getContext('2d'),cw=envCv.width,ch=envCv.height; /* opens to the right, a little in front of the screen */
+  rrPath(g,2,2,cw-4,ch-4,ch*.3);g.fillStyle='rgba(16,13,26,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=2;g.stroke();envTex.needsUpdate=true;}
 const _evC=new V3(),_evE=new V3(),_evD=new V3(),_evR=new V3(),_evQ=new THREE.Quaternion(),_evT=new V3();
 function envTick(){const on=renderer.xr.isPresenting&&xrIsAR()&&!WORK.calib;let best=null,bx=Infinity;
   if(on){camera.getWorldPosition(_evC);_evR.set(1,0,0).applyQuaternion(camera.getWorldQuaternion(_evQ));
     for(const S of SCR){if(!S.g.visible||!visDeep(S.scr))continue;S.g.updateMatrixWorld(true);const w=S.scr.scale.x,R=S.curveR||0,ph=R?w/2/R:0;
       _evT.set(R?-R*Math.sin(ph):-w/2,0,R?R*(1-Math.cos(ph)):0);S.g.localToWorld(_evT);const x=_evT.clone().sub(_evC).dot(_evR);
       if(x<bx){bx=x;best=S;_evE.copy(_evT);_evD.set(R?-Math.cos(ph):-1,0,R?Math.sin(ph):0).transformDirection(S.g.matrixWorld);}}} // the screen edge furthest to the left, and the way out from it
-  let u=1;if(best){u=best.ui||1;envGroup.position.copy(_evE).addScaledVector(_evD,(.035+EVB.W/2)*u);}
-  else if(on&&LIGHT.on&&visDeep(ltStat.mesh)){ltStat.mesh.updateMatrixWorld(true);envGroup.position.copy(ltStat.mesh.localToWorld(_evT.set(-.25-.03-EVB.W/2,-.029+(ENV_ITEMS.length*EVB.IH+.016)/2,0)));} // no screen yet: beside the room's status pill
-  else{envGroup.visible=false;return;}
-  envGroup.visible=true;envGroup.scale.setScalar(u);envGroup.lookAt(_evC);
+  if(!best||!WORK.live){if(envGroup.visible||EVB.open){envGroup.visible=false;EVB.open=false;envIcon.redraw();}return;} // only once a PC screen is up (not on the Connect step)
+  const u=best.ui||1;envGroup.position.copy(_evE).addScaledVector(_evD,(.03+EVB.B/2)*u);
+  envGroup.visible=true;envPop.visible=EVB.open;envGroup.scale.setScalar(u);envGroup.lookAt(_evC);
   if(EVB.want){if(envCur()===EVB.want||performance.now()-EVB.wantT>8000)EVB.want=null;else if(!fade&&!TR.on)envSwitch(EVB.want);}
   const k=envCur();if(k!==EVB.key){EVB.key=k;for(const b of ENV_ITEMS)b.redraw();}
   for(const b of ENV_ITEMS){const t=b.hover?1.08:1;b.mesh.scale.setScalar(b.mesh.scale.x+(t-b.mesh.scale.x)*.3);}}
-window.__env={dbg:()=>({fade:fade?fade.phase+fade.t.toFixed(2):null,tr:TR.on,want:EVB.want,space,light:LIGHT.on,act:active}),group:envGroup,items:ENV_ITEMS,go:envGo,cur:envCur};
+window.__env={icon:envIcon,pop:envPop,dbg:()=>({fade:fade?fade.phase+fade.t.toFixed(2):null,tr:TR.on,want:EVB.want,space,light:LIGHT.on,act:active}),group:envGroup,items:ENV_ITEMS,go:envGo,cur:envCur};
 /* ---------- high-quality layers: each live screen is a Quest compositor layer under the 3D picture; the screen mesh cuts a hole to it ---------- */
 const XL={on:false,bind:null,sess:null,lay:[null,null,null],kind:['','',''],list:'',fail:0,dead:[]};
 const XL_DUMMY=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);XL_DUMMY.needsUpdate=true;
