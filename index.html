@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05m</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05n</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05m</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05n</div>
   </div>
 </section>
 
@@ -2994,7 +2994,7 @@ const _xlM=new THREE.Matrix4(),_xlI=new THREE.Matrix4(),_xlP=new V3(),_xlQ=new T
 function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenceSpace();if(!space)return;const proj=renderer.xr.getBaseLayer();
   rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
   for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
-    const kind=want?(S.curveR?(window.__xlCyl!==false?'cyl':''):'quad'):''; /* the curved wide screen is drawn in WebGL: the cylinder media layer stayed empty on Quest */let L=XL.lay[i];
+    const kind=want?(S.curveR?(window.__xlCyl===true?'cyl':''):'quad'):''; /* the curved wide screen (5120 px wide) is drawn in WebGL: on Quest its media layer stays empty and the screen vanished; __xlCyl=true to try it */let L=XL.lay[i];
     S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
     _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
     const now=performance.now(),k=S._xk||(S._xk={p:new V3(),q:new THREE.Quaternion(),w:0,h:0,t:0});
