@@ -1,6 +1,7 @@
 // vdisplay — creates virtual displays (like Vision Pro's Mac Virtual Display) for as long as it runs.
 //   vdisplay 5120x1440            one ultrawide screen
 //   vdisplay 1920x1080 1920x1080 1920x1080   three screens: [centre, right, left]
+//   vdisplay 3840x1080@2          Retina (HiDPI): looks like 3840x1080, drawn with 7680x2160 pixels (sharper, larger text)
 // The first screen becomes the main display (menu bar), the others sit to its right / left,
 // and the Mac's own screen(s) move below it. Prints {"ids":[...]} once ready.
 // Quits (and the screens disappear, windows go back) when stdin closes or on SIGTERM.
@@ -47,23 +48,26 @@ int main(int argc, const char *argv[]) {
     if (!NSClassFromString(@"CGVirtualDisplay")) fail("unsupported");
     NSMutableArray *keep = [NSMutableArray array];
     NSMutableArray<NSNumber *> *ids = [NSMutableArray array];
+    NSMutableArray<NSArray *> *want = [NSMutableArray array]; // [id, w, h, scale]
     for (int i = 1; i < argc; i++) {
-      unsigned int w = 0, h = 0;
-      if (sscanf(argv[i], "%ux%u", &w, &h) != 2 || w < 640 || h < 480 || w > 8192 || h > 4320) continue;
+      unsigned int w = 0, h = 0, k = 1;
+      int got = sscanf(argv[i], "%ux%u@%u", &w, &h, &k);
+      if (got < 2 || (k != 1 && k != 2) || w < 640 || h < 480 || w * k > 8192 || h * k > 4320) continue;
       CGVirtualDisplayDescriptor *d = [[CGVirtualDisplayDescriptor alloc] init];
       d.queue = dispatch_get_main_queue();
       d.name = [NSString stringWithFormat:@"Amayadori %d", i];
-      d.maxPixelsWide = w; d.maxPixelsHigh = h;
-      d.sizeInMillimeters = CGSizeMake(w * 0.25, h * 0.25); // about 100 dpi: macOS keeps the UI at its normal size
+      d.maxPixelsWide = w * k; d.maxPixelsHigh = h * k;
+      d.sizeInMillimeters = CGSizeMake(w * 0.25, h * 0.25); // about 100 dpi per point: macOS keeps the UI at its normal size
       d.vendorID = 0x414d; d.productID = 0x5900 + i; d.serialNum = 0x1000 + i;
       d.terminationHandler = ^(id a, CGVirtualDisplay *b) { (void)a; (void)b; };
       CGVirtualDisplay *v = [[CGVirtualDisplay alloc] initWithDescriptor:d];
       if (!v) fail("create");
       CGVirtualDisplaySettings *s = [[CGVirtualDisplaySettings alloc] init];
-      s.hiDPI = 0;
-      s.modes = @[ [[CGVirtualDisplayMode alloc] initWithWidth:w height:h refreshRate:60] ];
+      s.hiDPI = k == 2 ? 1 : 0;
+      s.modes = k == 2 ? @[ [[CGVirtualDisplayMode alloc] initWithWidth:w * 2 height:h * 2 refreshRate:60], [[CGVirtualDisplayMode alloc] initWithWidth:w height:h refreshRate:60] ]
+                       : @[ [[CGVirtualDisplayMode alloc] initWithWidth:w height:h refreshRate:60] ];
       if (![v applySettings:s]) fail("settings");
-      [keep addObject:v]; [ids addObject:@(v.displayID)];
+      [keep addObject:v]; [ids addObject:@(v.displayID)]; [want addObject:@[ @(v.displayID), @(w), @(h), @(k) ]];
     }
     if (!ids.count) fail("no sizes");
     // wait until every new screen is online
@@ -71,6 +75,31 @@ int main(int argc, const char *argv[]) {
       BOOL all = YES;
       for (NSNumber *n in ids) if (CGDisplayBounds(n.unsignedIntValue).size.width < 1) all = NO;
       if (all) break;
+      CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false);
+    }
+    // Retina screens: pick the mode that looks like w x h and is drawn with 2w x 2h pixels
+    BOOL changed = NO;
+    CGDisplayConfigRef mcfg;
+    if (CGBeginDisplayConfiguration(&mcfg) == kCGErrorSuccess) {
+      for (NSArray *a in want) {
+        if ([a[3] unsignedIntValue] != 2) continue;
+        CGDirectDisplayID did = [a[0] unsignedIntValue]; size_t w = [a[1] unsignedIntValue], h = [a[2] unsignedIntValue];
+        NSDictionary *opt = @{ (__bridge NSString *)kCGDisplayShowDuplicateLowResolutionModes : @YES };
+        CFArrayRef modes = CGDisplayCopyAllDisplayModes(did, (__bridge CFDictionaryRef)opt);
+        for (CFIndex m = 0; modes && m < CFArrayGetCount(modes); m++) {
+          CGDisplayModeRef md = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, m);
+          if (CGDisplayModeGetWidth(md) == w && CGDisplayModeGetHeight(md) == h && CGDisplayModeGetPixelWidth(md) == w * 2) {
+            CGConfigureDisplayWithDisplayMode(mcfg, did, md, NULL); changed = YES; break;
+          }
+        }
+        if (modes) CFRelease(modes);
+      }
+      CGCompleteDisplayConfiguration(mcfg, kCGConfigureForSession);
+    }
+    if (changed) for (int t = 0; t < 30; t++) { // wait until the new sizes are in effect
+      BOOL ok = YES;
+      for (NSArray *a in want) if ([a[3] unsignedIntValue] == 2 && CGDisplayBounds([a[0] unsignedIntValue]).size.width != [a[1] unsignedIntValue]) ok = NO;
+      if (ok) break;
       CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false);
     }
     // arrange: first at (0,0) = main display, second to the right, third to the left, real screens below
@@ -93,9 +122,14 @@ int main(int argc, const char *argv[]) {
       }
       CGCompleteDisplayConfiguration(cfg, kCGConfigureForSession);
     }
-    NSMutableArray *out = [NSMutableArray array];
-    for (NSNumber *n in ids) [out addObject:n.stringValue];
-    printf("{\"ids\":[%s]}\n", [[out componentsJoinedByString:@","] UTF8String]);
+    NSMutableArray *out = [NSMutableArray array], *pt = [NSMutableArray array];
+    for (NSNumber *n in ids) {
+      [out addObject:n.stringValue];
+      CGDisplayModeRef md = CGDisplayCopyDisplayMode(n.unsignedIntValue);
+      [pt addObject:[NSString stringWithFormat:@"[%zu,%zu,%zu,%zu]", md ? CGDisplayModeGetWidth(md) : 0, md ? CGDisplayModeGetHeight(md) : 0, md ? CGDisplayModeGetPixelWidth(md) : 0, md ? CGDisplayModeGetPixelHeight(md) : 0]];
+      if (md) CGDisplayModeRelease(md);
+    }
+    printf("{\"ids\":[%s],\"modes\":[%s]}\n", [[out componentsJoinedByString:@","] UTF8String], [[pt componentsJoinedByString:@","] UTF8String]); // modes: [points w, h, pixels w, h]
     fflush(stdout);
     // the app closes our stdin when it stops sharing (or dies): then quit and the screens go away
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
