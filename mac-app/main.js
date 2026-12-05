@@ -101,7 +101,7 @@ ipcMain.handle('vdisplays', (_e, sizes) => new Promise(res => {
   vdStop();
   const bin = app.isPackaged ? path.join(process.resourcesPath, 'vdisplay') : path.join(__dirname, 'bin', 'vdisplay');
   let c;
-  try { c = spawn(bin, sizes.map(s => s[0] + 'x' + s[1]), { stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { res({ error: 'spawn' }); return; }
+  try { c = spawn(bin, sizes.map(s => s[0] + 'x' + s[1] + (s[2] === 2 ? '@2' : '')), { stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { res({ error: 'spawn' }); return; }
   vd = c; let out = '', done = false;
   const fin = v => { if (done) return; done = true; res(v); };
   c.on('error', () => { if (vd === c) vd = null; fin({ error: 'spawn' }); });

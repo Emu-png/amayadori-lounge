@@ -1,0 +1,18 @@
+{
+  "name": "amayadori-vr-tests",
+  "private": true,
+  "description": "Runs the lounge in an emulated VR session (no headset needed). Uses the Playwright + Chromium already installed on the machine.",
+  "scripts": {
+    "layouts": "node layouts.js",
+    "menu": "node menu.js"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "0.6.11",
+    "express": "^4.21.2",
+    "iwer": "2.9.2",
+    "peer": "^1.0.2",
+    "peerjs": "1.5.4",
+    "three": "0.137.5",
+    "webxr-layers-polyfill": "1.1.0"
+  }
+}

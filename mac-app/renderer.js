@@ -53,7 +53,7 @@
           return;
         }
         if (!ok) return;
-        if (d.connect) startShare(conn, String(d.mode || 'mirror'));
+        if (d.connect) startShare(conn, String(d.mode || 'mirror'), Number(d.scale) || 1);
         else if (d.stop) stopShare();
         else if (d.ping) conn.send({ pong: true });
       });
@@ -82,6 +82,8 @@
   // 'mirror': the Mac's own screens. The others make virtual screens first (see vdisplay.m), like Vision Pro.
   const LAYOUTS = { ultra: [[5120, 1440]], dual: [[1920, 1080], [1920, 1080]], triple: [[1920, 1080], [1920, 1080], [1920, 1080]] };
   const LNAME = { mirror: 'そのまま', ultra: 'ウルトラワイド', dual: '2画面', triple: '3画面' };
+  // the wide screen's text size: the picture sent is always 5120x1440; larger text = Retina screen that looks smaller
+  const ULTRA = { 1: { size: [5120, 1440], name: '文字 小' }, 1.5: { size: [3840, 1080, 2], name: '文字 中' }, 2: { size: [2560, 720, 2], name: '文字 大' } };
   async function capture(src, w, h) {
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -92,7 +94,7 @@
   }
   let sharing = 0; // bumps on every start/stop so a slow start can tell it was cancelled
   let layout = 'mirror';
-  async function startShare(conn, mode) {
+  async function startShare(conn, mode, scale) {
     const my = ++sharing;
     stopStreams();
     if (!LAYOUTS[mode]) mode = 'mirror';
@@ -104,7 +106,8 @@
     st.perm = 'granted';
     let picks = list.slice(0, two ? 2 : 1).map(s => ({ src: s, w: 0, h: 0 }));
     if (mode !== 'mirror') {
-      const sizes = LAYOUTS[mode];
+      const U = ULTRA[scale] || ULTRA[1];
+      const sizes = mode === 'ultra' ? [U.size] : LAYOUTS[mode];
       const r = await window.api.vdisplays(sizes).catch(() => ({ error: 'ipc' }));
       if (my !== sharing) { window.api.vdisplaysStop(); return; }
       let ok = false;
@@ -116,7 +119,7 @@
         }
       }
       if (my !== sharing) { window.api.vdisplaysStop(); return; }
-      if (ok) picks = r.ids.map((id, i) => ({ src: list.find(s => s.display === id), w: sizes[i][0], h: sizes[i][1] }));
+      if (ok) picks = r.ids.map((id, i) => ({ src: list.find(s => s.display === id), w: mode === 'ultra' ? 5120 : sizes[i][0], h: mode === 'ultra' ? 1440 : sizes[i][1] })); // (a Retina wide screen is captured scaled to 5120x1440)
       else { window.api.vdisplaysStop(); try { conn.send({ fail: 'vdisplay', msg: (r && r.error) || 'sources' }); } catch (e) { } mode = 'mirror'; }
     }
     layout = mode;
@@ -134,7 +137,7 @@
       if (pc) pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') boost(pc, rate); });
       s.getVideoTracks()[0].addEventListener('ended', () => { if (streams.includes(s)) stopShare(); });
     });
-    st.sharing = true; st.layout = LNAME[mode]; st.error = ''; report();
+    st.sharing = true; st.layout = LNAME[mode] + (mode === 'ultra' ? '・' + (ULTRA[scale] || ULTRA[1]).name : ''); st.error = ''; report();
     try { conn.send({ sharing: true, screens: streams.length, layout: mode }); } catch (e) { }
   }
   function stopStreams() {
