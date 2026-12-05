@@ -819,7 +819,7 @@ function makeBartender(o){
     return {sh,el,wr};
   }
   const R=arm(-1),L=arm(1); // R = her right (local -x)
-  const glass=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.1,20,1,true),new THREE.MeshStandardMaterial({color:0xdfefff,transparent:true,opacity:.3,roughness:.05,side:THREE.DoubleSide,depthWrite:false}));
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.1,20,1,true),new THREE.MeshStandardMaterial({color:0xdfefff,transparent:true,opacity:.12,roughness:.05,side:THREE.DoubleSide,depthWrite:false}));
   glass.position.set(0,-.07,.04);R.wr.add(glass);
   const cloth=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:0xf2efe8,roughness:.95}));cloth.scale.set(.035,.03,.025);cloth.position.set(0,-.08,.03);L.wr.add(cloth);
   // ---- head
@@ -2390,7 +2390,7 @@ function thunder(){{const pc=presentChars();setFocus(pc.length?pick(pc):'yui');}
     caption(staffName()+'「'+line+'」',6);addMemory('thunder','雷が鳴った夜');if(lv>=3)addLove(1);},1300);}
 function updateRomance3(dt){
   updateEnvelope();
-  {const evt=robots.some(r=>r.inEvent&&r.inEvent()),s2=SPACES[space].seats[seatIdx];const ok=!evt&&!reader.visible&&!(s2&&s2.entry),want=ok&&!MENU.hidden&&!(WORK.on&&WORK.hidePanel);if(panel.visible!==want){panel.visible=want;if(!want)setHover(null);}
+  {const evt=robots.some(r=>r.inEvent&&r.inEvent()),s2=SPACES[space].seats[seatIdx];const ok=!evt&&!reader.visible&&!(s2&&s2.entry),want=ok&&(WORK.on?!WORK.hidePanel:!MENU.hidden); /* while working only WORK.hidePanel decides (MENU.hidden starts true, so it used to hide both the menu and its button) */if(panel.visible!==want){panel.visible=want;if(!want)setHover(null);}
    menuMini.mesh.visible=ok&&active&&(WORK.on?WORK.hidePanel:MENU.hidden);}
   if(thunderFlash>0){thunderFlash=Math.max(0,thunderFlash-dt*2.2);}
   hemi.intensity=hemiBase+DAY.hemi+(SB.vrLite?(space==='cafe'?.16:.1):0)+thunderFlash*thunderFlash*(space==='cafe'?1.1:1.6); // VR uses fewer lamps: more soft room light makes up for it
@@ -2554,7 +2554,7 @@ $('arbtn').addEventListener('click',async()=>{
     const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:XR_OPT()});
     renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);xrMode='ar';window.__xrAR=true;layoutMenu();
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
-    enter('cafe');if(!WORK.on)toggleWork();wsHole.visible=true;wsRecenter();
+    enter('cafe',SPACES.cafe.spawn);if(!WORK.on)toggleWork();wsHole.visible=true;wsRecenter(); /* work mode: start seated at the counter */
     s.addEventListener('end',()=>{xrMode='vr';window.__xrAR=false;wsHole.visible=false;WORK.calib=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='作業モードで開始できませんでした（'+e.message+'）';}
 });
@@ -2658,6 +2658,20 @@ function wsSetStatus(t){WORK.status=t;if(!WORK.live)wsDrawPh();wsUpdateMenu();}
 function wsUpdateMenu(){const st=$('wsstat');if(st)st.textContent=WORK.status;const h=$('wshelp');if(h)h.hidden=!WORK.peer;}
 wsVideo.addEventListener('resize',wsLayout);wsVideo.addEventListener('loadedmetadata',wsLayout);
 const wsBoost=pc=>{try{for(const s of pc.getSenders()){if(!s.track||s.track.kind!=='video')continue;const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';s.setParameters(p).catch(()=>{});}}catch(e){}};
+// receiving side: play frames as soon as they arrive (smaller jitter buffer = less mouse/scroll lag)
+function wsLowLatency(call){const pc=call&&call.peerConnection;if(!pc)return;try{for(const r of pc.getReceivers()){if(!r.track||r.track.kind!=='video')continue;try{r.jitterBufferTarget=0;}catch(e){}try{r.playoutDelayHint=0;}catch(e){}}}catch(e){}}
+// what actually arrives from the Mac: fps, size, Mbps and the route (直結 = same Wi-Fi direct / 中継 = via a relay server on the internet).
+// Shown after the Mac's name in the status pill, and kept in window.__wsQ for the console.
+function wsQualityWatch(call){clearInterval(WORK.qT);WORK.q='';let prev=null;
+  WORK.qT=setInterval(async()=>{const pc=call&&call.peerConnection;if(WORK.call!==call||!WORK.live||!pc){clearInterval(WORK.qT);WORK.q='';return;}
+    try{const st=await pc.getStats();let inb=null,pair=null;const by={};st.forEach(r=>{by[r.id]=r;if(r.type==='inbound-rtp'&&(r.kind||r.mediaType)==='video')inb=r;if(r.type==='candidate-pair'&&(r.nominated||r.selected)&&r.state==='succeeded')pair=r;});
+      if(!inb)return;const now=inb.timestamp,b=inb.bytesReceived||0,f=inb.framesDecoded||0;let fps=inb.framesPerSecond,mbps=0;
+      if(prev){const dt=(now-prev.t)/1000;if(dt>0){mbps=(b-prev.b)*8/dt/1e6;if(fps==null)fps=(f-prev.f)/dt;}}prev={t:now,b,f};
+      const lc=pair&&by[pair.localCandidateId],rc=pair&&by[pair.remoteCandidateId],relay=(lc&&lc.candidateType==='relay')||(rc&&rc.candidateType==='relay');
+      const route=pair?(relay?'中継':'直結'):'?',rtt=pair&&pair.currentRoundTripTime!=null?Math.round(pair.currentRoundTripTime*1000):null;
+      WORK.q=(fps!=null?Math.round(fps)+'fps':'')+(inb.frameWidth?' '+inb.frameWidth+'×'+inb.frameHeight:'')+(mbps?' '+mbps.toFixed(1)+'Mbps':'')+' '+route+(rtt!=null?' '+rtt+'ms':'');
+      window.__wsQ={fps,w:inb.frameWidth,h:inb.frameHeight,mbps,route,rtt,local:lc&&lc.candidateType,remote:rc&&rc.candidateType,proto:lc&&lc.protocol,dropped:inb.framesDropped,decoder:inb.decoderImplementation,jitterMs:inb.jitterBufferEmittedCount?Math.round(inb.jitterBufferDelay/inb.jitterBufferEmittedCount*1000):null};
+      if(typeof macRedraw==='function')macRedraw();if(typeof SM!=='undefined'&&SM.open)smLayout();}catch(e){}},2000);}
 let wsRetry=null;
 async function wsStart(){
   if(WORK.peer&&!WORK.peer.destroyed)return;clearTimeout(wsRetry);
@@ -2668,7 +2682,7 @@ async function wsStart(){
   p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',async d=>{if(d&&d.challenge&&crypto.subtle){try{conn.send({auth:await wsHmac(WS_SAVE.remote?WS_SAVE.rpass:WORK.code,String(d.challenge))});}catch(e){}return;}if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;WORK.live3=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
   p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(call.metadata&&call.metadata.slot===2){wsCall3(call);return;}
     WORK.layout=(call.metadata&&call.metadata.layout)||'mirror';if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
-    call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
+    call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsLowLatency(call);wsQualityWatch(call);wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
       const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});
       if(!WORK.on&&active)toggleWork();MAC.wait=false;if(MAC.place){MAC.place=false;macPlaceScreen();}macRedraw();});
     call.on('close',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});});
@@ -2726,7 +2740,7 @@ function wsPubIP(){return new Promise(res=>{let done=false,pc;const fin=v=>{if(d
     pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>fin(null));}catch(e){fin(null);}setTimeout(()=>fin(null),6000);});}
 function macSay(t){MAC.msg=t;const el=$('macstat');if(el)el.textContent=t;macRedraw();}
 function macStatusText(){if(MAC.msg&&MAC.pairing)return MAC.msg;if(!macPaired())return 'Mac とまだペアリングしていません（下の「ペアリング」を押してください）';
-  if(WORK.live)return (MAC.name||'Mac')+' の画面を表示しています';if(MAC.wait)return (MAC.name||'Mac')+' につないでいます…';
+  if(WORK.live)return (MAC.name||'Mac')+' の画面を表示しています'+(WORK.q?'（'+WORK.q+'）':'');if(MAC.wait)return (MAC.name||'Mac')+' につないでいます…';
   if(MAC.ready)return (MAC.name||'Mac')+' が見つかりました。Mac の方を見ると「Connect」が出ます';return (WS_SAVE.mac.name||'Mac')+' を探しています…（Mac で Amayadori Share を起動してください）';}
 async function macPair(){if(MAC.pairing)return;if(!window.Peer||!crypto.subtle){macSay('この環境ではペアリングできません');return;}
   MAC.pairing=true;macSay('同じ Wi-Fi の Mac を探しています…');let p=null,timer=null,over=false;
@@ -2898,7 +2912,7 @@ function toPassthrough(){if(!xrIsAR()||LIGHT.on||fade||TR.on)return;
 function toLounge(sp){if(!LIGHT.on||fade||TR.on)return;sp=sp||(LIGHT.resume&&LIGHT.resume.space)||'cafe';
   LIGHT.go=()=>{trStart('lounge',null); /* starts fully erased: still all room this frame, then the lounge opens up */const r=LIGHT.resume;ltRestore();
     if(r&&r.space===sp){wsCarryBegin();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);active=true;wsCarryEnd();}
-    else{enter(sp);fade=null;blackout.material.opacity=0;} // (applySeat carries the screens; no fade-to-black: the wipe does it)
+    else{enter(sp,SPACES[sp].spawn);fade=null;blackout.material.opacity=0;} // from passthrough: start seated at the counter, not at the door (applySeat carries the screens; no fade-to-black: the wipe does it)
     LIGHT.resume=null;WORK.hidePanel=true;WORK.t=0;WORK.nextServe=rand(1500,2100);WORK.nextRest=3000;
     wsHole.visible=WORK.on&&(xrMode==='ar'||PT.on);layoutMenu();wsRefresh();syncMenuBtn();};}
 renderer.xr.addEventListener('sessionend',()=>{TR.on=false;TR.done=null;trSphere.visible=trRim.visible=false;if(!LIGHT.on)return;if(WORK.live)macStop();ltRestore();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);LIGHT.resume=null;
@@ -2915,7 +2929,9 @@ const smGroup=new THREE.Group();smGroup.visible=false;smGroup.userData.noFreeze=
 const smCv=document.createElement('canvas'),smTex=new THREE.CanvasTexture(smCv);const smBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:smTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));smBg.renderOrder=29;smBg.position.z=-.002;smGroup.add(smBg);
 const smItem=(label,fn,sel,show,accent)=>{const b=makeButton(.12,.04,(g,W,H,hov)=>{const on=!!(sel&&sel());glass(g,W,H,H/2,hov||on,on?'#7ae0ff':(accent||'#98a0bd'));glassText(g,typeof label==='function'?label():label,W/2,H/2,H*.38,on?700:500,'#ffffff','center');},()=>{smClose();fn();});b.show=show||(()=>true);smGroup.add(b.mesh);return b;};
 const smTitle=t=>{const b=makeButton(.09,.04,(g,W,H)=>{g.clearRect(0,0,W,H);glassText(g,t,W-4,H/2,H*.34,500,'rgba(220,230,255,.65)','right');},null);smGroup.add(b.mesh);return b;};
+const smInfo=fn=>smItem(()=>fn(window.__wsQ||{})||'—',()=>{},null,()=>WORK.live); /* read-only: the connection numbers from wsQualityWatch */
 const SM_ROWS=[
+  {title:smTitle('回線'),show:()=>WORK.live&&!!window.__wsQ,items:[smInfo(q=>q.fps!=null?Math.round(q.fps)+' fps':''),smInfo(q=>q.w?q.w+'×'+q.h:''),smInfo(q=>q.mbps?q.mbps.toFixed(1)+' Mbps':''),smInfo(q=>q.route?q.route+(q.rtt!=null?' '+q.rtt+'ms':''):'')]},
   {title:smTitle('映し方'),show:()=>MAC.ready,items:MAC_MODES.map(([m,l])=>smItem(l,()=>macSetMode(m),()=>macMode()===m))},
   {title:smTitle('文字'),show:()=>MAC.ready&&macMode()==='ultra',items:[[1,'小（広い）'],[1.5,'中'],[2,'大']].map(([k,l])=>smItem(l,()=>macSetScale(k),()=>macScale()===k))},
   {title:smTitle(''),show:()=>true,items:[smItem('正面へ',()=>centerAll(),null,()=>renderer.xr.isPresenting),
@@ -3036,11 +3052,11 @@ $('macmode').value=macMode();$('macmode').addEventListener('change',e=>macSetMod
 if(macPaired())macSay('ペアリング済み：'+WS_SAVE.mac.name);
 
 /* ---------- arrival ---------- */
-function enter(sp){
+function enter(sp,seatI){ // seatI: start already seated there (skips the door greeting)
   audio.init();active=true;kissDone=false;lapDone=false;sessionT=0;invitedThisVisit=false;nextThunder=rand(240,480);$('menu').hidden=true;
   const flat=!renderer.xr.isPresenting;$('home').hidden=!flat;$('tip').hidden=!flat;$('dbgToggle').hidden=!flat;$('menuToggle').hidden=!flat;syncMenuBtn();aiSyncUI();
-  for(const r of robots)if(r.resetHome)r.resetHome();space=sp;seatIdx=entryIdx(sp);if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
-  registerVisit();applySeat();beginArrival(sp);
+  for(const r of robots)if(r.resetHome)r.resetHome();space=sp;const seated=seatI!=null&&SPACES[sp].seats[seatI]&&!SPACES[sp].seats[seatI].entry;seatIdx=seated?seatI:entryIdx(sp);if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
+  registerVisit();applySeat();if(seated)arrivalSequence(sp,true);else beginArrival(sp);
   fade={t:0,phase:'in'};blackout.material.opacity=1;
 }
 document.querySelectorAll('.dest').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.space)));
@@ -4236,7 +4252,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           else{const want=Math.atan2(tmp.x,tmp.z),prev=bodyYaw;bodyYaw=lerpA(bodyYaw,want,Math.min(1,dt*4));turnAmt=Math.abs(wrap(bodyYaw-prev));
             const facing=Math.max(0,Math.cos(wrap(want-bodyYaw)));
             const nxt=queue[0],chain=nxt&&nxt.t==='walk';const ease=Math.min(1,a.e/.5)*(chain?1:Math.min(1,.35+dist/.45));
-            let step=Math.min(dist,.6325*dt*ease*Math.max(.15,facing)); /* 0.63 m/s (1.15x the original pace) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
+            let step=Math.min(dist,.55*dt*ease*Math.max(.15,facing)); /* 0.55 m/s: back to the original pace (was 0.6325 = 1.15x) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
         else if(a.t==='turn'){const prev=bodyYaw;bodyYaw=lerpA(bodyYaw,a.yaw,Math.min(1,dt*3));turnAmt=Math.abs(wrap(bodyYaw-prev));walking=.5;if(Math.abs(wrap(a.yaw-bodyYaw))<.03){bodyYaw=a.yaw;done=true;}}
         else if(a.t==='wait'){if(a.look)lookAtPt=a.look;if(a.e>=a.d)done=true;}
         else if(a.t==='pose'){standPose=a.p;poseT=rand(8,16);done=true;}
@@ -4730,7 +4746,7 @@ function bumpVR(on){if(BUMPVR.on===on)return;BUMPVR.on=on;
 const GLASSVR={on:false,list:[]};
 function glassVR(on){if(GLASSVR.on===on)return;GLASSVR.on=on;
   if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.isMeshPhysicalMaterial||!(m.transmission>0))continue;seen.add(m);
-      GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.14;m.needsUpdate=true;}});}
+      GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.06;m.needsUpdate=true;}});} /* .14 -> .06: clearer glasses */
   else{for(const [m,t,tr,op] of GLASSVR.list){m.transmission=t;m.transparent=tr;m.opacity=op;m.needsUpdate=true;}}
   // the batching watcher remembers each object's opacity: tell it this change is intended, so the glasses stay in their merged batches
   const ch=new Set(GLASSVR.list.map(e=>e[0]));for(const it of SB.items)if(it.live&&(Array.isArray(it.mat)?it.mat:[it.mat]).some(m=>ch.has(m)))it.ms=sbMatState(it.o);
