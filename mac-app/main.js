@@ -6,6 +6,19 @@ const { spawn } = require('child_process');
 const path = require('path');
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
+// a log for when something goes wrong: ~/Library/Logs/Amayadori Share/main.log
+const fs = require('fs');
+let LOG = null;
+function log(...a) {
+  try {
+    if (!LOG) { const d = app.getPath('logs'); fs.mkdirSync(d, { recursive: true }); LOG = path.join(d, 'main.log'); }
+    fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.map(x => x && x.stack ? x.stack : String(x)).join(' ') + '\n');
+  } catch (e) { }
+  try { console.log(...a); } catch (e) { }
+}
+process.on('uncaughtException', e => { log('uncaught', e); try { dialog.showErrorBox('Amayadori Share でエラーが起きました', String(e && e.stack || e)); } catch (x) { } });
+process.on('unhandledRejection', e => log('unhandled', e));
+log('start', app.getVersion(), process.arch, os.release());
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
@@ -122,24 +135,35 @@ ipcMain.on('status', (_e, s) => {
   if (tray) buildMenu();
 });
 
+// tell the person it is running: the menu-bar icon can hide behind a MacBook's notch when the menu bar is full
+function showStatus() {
+  app.focus({ steal: true });
+  dialog.showMessageBox({
+    type: 'info', buttons: ['OK', 'メニューを開く', '終了する'], defaultId: 0, cancelId: 0,
+    message: 'Amayadori Share は動いています',
+    detail: '状態：' + state.text + '\n\nふだんはメニューバー（画面右上）のモニターのアイコンから操作します。アイコンが見えないとき（メニューバーがいっぱいで、カメラの切り欠きに隠れているとき）は、もう一度このアプリを開くと、この画面が出ます。',
+  }).then(r => { if (r.response === 1 && tray) tray.popUpContextMenu(); if (r.response === 2) { send('stop'); setTimeout(() => app.quit(), 300); } });
+}
 app.whenReady().then(async () => {
+  log('ready');
   if (app.dock) app.dock.hide();
-  tray = new Tray(icon(false));
-  buildMenu();
+  try { tray = new Tray(icon(false)); buildMenu(); log('tray ok'); } catch (e) { log('tray failed', e); }
   tray.on('click', () => tray.popUpContextMenu());
   // first launch: start at login from now on (can be turned off in the menu)
   const SMOKE = process.env.AMAYADORI_SMOKE === '1'; // CI: start, check the hidden page, quit
   const first = !SMOKE && !require('fs').existsSync(path.join(app.getPath('userData'), 'launched'));
+  const atLogin = (() => { try { return app.getLoginItemSettings().wasOpenedAtLogin; } catch (e) { return false; } })();
+  if (!first && !SMOKE && !atLogin) setTimeout(showStatus, 1500); // opened by hand: say so
   if (first) {
     try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'launched'), '1'); } catch (e) { }
-    app.setLoginItemSettings({ openAtLogin: true });
-    // ask macOS for screen-recording permission now, not in the middle of the first Connect
-    try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { }
+    try { app.setLoginItemSettings({ openAtLogin: true }); } catch (e) { log('login item', e); }
     app.focus({ steal: true });
+    // ask macOS for screen-recording permission (after the welcome, not in the middle of the first Connect)
+    setTimeout(() => { desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(e => log('sources', e)); }, 2500);
     dialog.showMessageBox({
       type: 'info', buttons: ['OK'],
       message: 'Amayadori Share を起動しました',
-      detail: 'メニューバー（画面右上）のモニターのアイコンから操作できます。\n\n1. 「画面収録」の許可を求められたら、システム設定で Amayadori Share をオンにしてください（オンにした後、アプリの再起動を求められることがあります）。\n2. Quest で雨宿りラウンジを開き、「Mac とペアリング」を押します。この Mac に確認が出たら「許可」を押してください。\n\nあとは Quest で Mac の方を見ると「Connect」が出ます。',
+      detail: 'メニューバー（画面右上）のモニターのアイコンから操作できます。アイコンが見えないときは、もう一度このアプリを開くと状態が表示されます。\n\n1. 「画面収録」の許可を求められたら、システム設定で Amayadori Share をオンにしてください（オンにした後、アプリの再起動を求められることがあります）。\n2. Quest で雨宿りラウンジを開き、「Mac とペアリング」を押します。この Mac に確認が出たら「許可」を押してください。\n\nあとは Quest で Mac の方を見ると「Connect」が出ます。',
     });
   }
   win = new BrowserWindow({
@@ -152,8 +176,12 @@ app.whenReady().then(async () => {
     const r = await win.webContents.executeJavaScript('JSON.stringify({peer: typeof Peer, api: typeof window.api, share: !!window.__amaShare, server: window.__amaShare && window.__amaShare.st.server})').catch(e => String(e));
     console.log('SMOKE ' + r); app.exit(/"peer":"function".*"share":true/.test(r) ? 0 : 1);
   }, 8000));
+  win.webContents.on('did-finish-load', () => log('page loaded'));
+  win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) log('page', msg); });
+  win.webContents.on('render-process-gone', (_e, d) => log('page gone', d && d.reason));
   win.webContents.on('render-process-gone', () => setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 2000));
 });
 
-app.on('second-instance', () => { if (tray) tray.popUpContextMenu(); });
+app.on('second-instance', () => showStatus());
+app.on('activate', () => showStatus()); // macOS: opening the app again while it runs
 app.on('window-all-closed', () => { /* stay in the menu bar */ });
