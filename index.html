@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05g</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05h</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05g</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05h</div>
   </div>
 </section>
 
@@ -2932,12 +2932,12 @@ const scrPill=makeButton(.24,.042,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffffff');c
   let t=n;g.font=`600 ${H*.4}px ${JPFONT}`;while(g.measureText(t+'…  ›').width>W-H*.8&&t.length>2)t=t.slice(0,-1);glassText(g,(t===n?t:t+'…')+'  ›',W/2,H/2,H*.4,600,'#ffffff','center');},()=>smToggle(scrPill.mesh,-1));
 wsGroup.add(scrPill.mesh);window.__scrPill=scrPill;if(window.__wsh)wsLayout();
 /* ---------- high-quality layers: each live screen is a Quest compositor layer under the 3D picture; the screen mesh cuts a hole to it ---------- */
-const XL={on:false,bind:null,sess:null,lay:[null,null,null],kind:['','',''],list:'',fail:0};
+const XL={on:false,bind:null,sess:null,lay:[null,null,null],kind:['','',''],list:'',fail:0,dead:[]};
 const XL_DUMMY=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);XL_DUMMY.needsUpdate=true;
 const XL_VID=()=>[wsVideo,ws2Video,ws3Video],XL_TEX=()=>[wsVTex,ws2Tex,ws3Tex],XL_LIVE=i=>[WORK.live,WORK.live2,WORK.live3][i];
 renderer.xr.addEventListener('sessionstart',()=>{const s=renderer.xr.getSession();XL.sess=s;XL.lay=[null,null,null];XL.kind=['','',''];XL.list='';XL.on=false;
   try{if(s.renderState.layers!==undefined&&window.XRMediaBinding&&WS_SAVE.layers!==false&&renderer.xr.getBaseLayer()instanceof XRProjectionLayer){XL.bind=new XRMediaBinding(s);XL.on=true;}}catch(e){console.warn('layers off',e);}});
-renderer.xr.addEventListener('sessionend',()=>{XL.on=false;XL.bind=null;XL.sess=null;XL.lay=[null,null,null];for(const S of SCR)xlHole(S,false);});
+renderer.xr.addEventListener('sessionend',()=>{XL.dead=[];XL.on=false;XL.bind=null;XL.sess=null;XL.lay=[null,null,null];for(const S of SCR)xlHole(S,false);});
 function xlHole(S,on){const m=S.mat;if(!m.userData.hole)return;m.userData.hole.value=on?1:0;
   if(on){m.blending=THREE.CustomBlending;m.blendSrc=THREE.ZeroFactor;m.blendDst=THREE.OneMinusSrcAlphaFactor;m.blendSrcAlpha=THREE.ZeroFactor;m.blendDstAlpha=THREE.OneMinusSrcAlphaFactor;if(m.map!==XL_DUMMY){m.userData.liveMap=m.map;m.map=XL_DUMMY;}} // the video is not uploaded to WebGL at all
   else{m.blending=THREE.NormalBlending;if(m.map===XL_DUMMY){m.map=m.userData.liveMap||XL_TEX()[S.idx];}}}
@@ -2946,16 +2946,17 @@ function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenc
   rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
   for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
     const kind=want?(S.curveR?'cyl':'quad'):'';let L=XL.lay[i];
-    if(L&&kind!==XL.kind[i]){XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} // (dropped from the layer list below; the browser frees it)
+    if(L&&(kind!==XL.kind[i]||L._src!==v.srcObject||L._vw!==v.videoWidth||L._vh!==v.videoHeight)){XL.dead.push(L);XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} // a new shape or a new stream: a new layer (one video can feed only one layer, so the old one is destroyed below)
     S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
     _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
     if(kind&&!L){try{const tf=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
         L=kind==='cyl'?XL.bind.createCylinderLayer(v,{space,layout:'mono',transform:tf,radius:R,centralAngle:w/R,aspectRatio:w/h}):XL.bind.createQuadLayer(v,{space,layout:'mono',transform:tf,width:w,height:h});
-        XL.lay[i]=L;XL.kind[i]=kind;}catch(e){console.warn('layer',e);XL.fail++;L=null;}}
+        L._src=v.srcObject;L._vw=v.videoWidth;L._vh=v.videoHeight;XL.lay[i]=L;XL.kind[i]=kind;}catch(e){console.warn('layer',e);XL.fail++;L=null;}}
     if(L){try{L.transform=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
         if(kind==='cyl'){L.radius=R;L.centralAngle=w/R;L.aspectRatio=w/h;}else{L.width=w;L.height=h;}}catch(e){}list+=i;}
     xlHole(S,!!L);}
-  if(list!==XL.list){XL.list=list;try{XL.sess.updateRenderState({layers:XL.lay.filter(Boolean).concat([proj])});}catch(e){console.warn('layers',e);XL.fail=3;}}}
+  if(list!==XL.list){XL.list=list;try{XL.sess.updateRenderState({layers:XL.lay.filter(Boolean).concat([proj])});}catch(e){console.warn('layers',e);XL.fail=3;}}
+  if(XL.dead.length){const d=XL.dead;XL.dead=[];setTimeout(()=>{for(const L of d)try{L.destroy&&L.destroy();}catch(e){}},150); /* (window rAF does not run during a VR session) */}}
 {const prev=scene.onBeforeRender;scene.onBeforeRender=function(r,sc,cam,rt){if(renderer.xr.enabled&&renderer.xr.isPresenting)xlTick();if(prev)prev.apply(this,arguments);};}
 function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;if(fade.phase==='out'){blackout.material.opacity=Math.min(1,fade.t/.45);if(fade.t>=.45){const cb=fade.cb;fade={t:0,phase:'in'};cb&&cb();}}
