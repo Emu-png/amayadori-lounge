@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05c</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05d</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -180,7 +180,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     </div>
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05c</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05d</div>
   </div>
 </section>
 
@@ -2510,7 +2510,11 @@ function updateVRPointers(){
     if(b)used.add(b);
   }
   const s=renderer.xr.getSession();
-  if(s&&WORK.on){let st=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&gp.buttons[3]&&gp.buttons[3].pressed)st=true;}if(st&&!WORK.stLatch){WORK.stLatch=true;wsRecenter();}else if(!st)WORK.stLatch=false;}
+  // thumbstick press: short = screen to the front (as before); hold 0.6 s = センタリング (screens, and in a seat the lounge too)
+  if(s){let st=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&gp.buttons[3]&&gp.buttons[3].pressed)st=true;}const now=performance.now();
+    if(st&&!WORK.stLatch){WORK.stLatch=true;WORK.stAt=now;WORK.stDone=false;}
+    if(st&&!WORK.stDone){const k=(now-WORK.stAt)/600;cenRing(k);if(k>=1){WORK.stDone=true;cenRing(-1);centerAll();}}
+    if(!st&&WORK.stLatch){WORK.stLatch=false;cenRing(-1);if(!WORK.stDone&&WORK.on&&(now-WORK.stAt)>40)wsRecenter();}}
   if(s){let ab=false;for(const src of s.inputSources){const gp=src.gamepad;if(gp&&(((gp.buttons[4]&&gp.buttons[4].pressed)&&!AI.on)||(gp.buttons[5]&&gp.buttons[5].pressed)))ab=true;}aiXrButtons(s);
     if(ab&&!MENU.latch){MENU.latch=true;toggleMenu();}else if(!ab)MENU.latch=false;}
   if(s)for(const src of s.inputSources){if(src.handedness!=='right'||!src.gamepad)continue;const ax=src.gamepad.axes.length>=4?src.gamepad.axes[2]:(src.gamepad.axes[0]||0);
@@ -2815,6 +2819,41 @@ function trSet(k){const e=k*k*(3-2*k),f=TRMAT.uniforms.uF.value,R=-f+e*(1.75+2*f
 function trStart(dir,done){TR.on=true;TR.t=0;TR.dir=dir;TR.done=done;TRMAT.uniforms.uInv.value=dir==='lounge'?1:0;trSet(0);trSphere.visible=trRim.visible=true;}
 function trTick(dt){if(!TR.on)return;TR.t+=dt;const k=Math.min(1,TR.t/TR.dur);trSet(k);if(k<1)return;
   TR.on=false;trSphere.visible=trRim.visible=false;const d=TR.done;TR.done=null;d&&d();}
+/* ---------- センタリング (like Vision Pro's Digital Crown hold): bring things in front of where you look ----------
+   thumbstick held 0.6 s, or the Quest's own recentre (hold the Meta button). Screens keep their arrangement and swing round in front of
+   your gaze at eye height; in the lounge the room turns with them so your seat faces where you look. In passthrough only the screens move. */
+const CEN={on:false,t:0,dur:.45};
+const cenRingMesh=new THREE.Mesh(new THREE.RingGeometry(.018,.024,48,1,0,.01),new THREE.MeshBasicMaterial({color:0xbfe8ff,transparent:true,opacity:.9,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
+cenRingMesh.renderOrder=60;cenRingMesh.visible=false;cenRingMesh.position.set(0,0,-.5);camera.add(cenRingMesh);
+function cenRing(k){if(k<0||k<.08){cenRingMesh.visible=false;return;}cenRingMesh.visible=true;const a=Math.min(1,k)*Math.PI*2;cenRingMesh.geometry.dispose();cenRingMesh.geometry=new THREE.RingGeometry(.018,.024,48,1,Math.PI/2,-a);}
+const _wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function centerAll(){if(!renderer.xr.isPresenting||CEN.on||TR.on)return;camLocalFix();
+  const cl=camera.position.clone(),f=new V3(0,0,-1).applyQuaternion(camera.quaternion),cyaw=Math.atan2(-f.x,-f.z); // head in rig space
+  rig.updateMatrixWorld(true);const rigInv=rig.matrixWorld.clone().invert();
+  // the room: only when seated in the lounge (not in passthrough) — turn/slide the rig so the seat's front is where you look
+  const r0={p:rig.position.clone(),y:rig.rotation.y},r1={p:rig.position.clone(),y:rig.rotation.y};
+  if(active&&!LIGHT.on){const sd=SPACES[space].seats[seatIdx];r1.y=sd.yaw-cyaw;const c=Math.cos(r1.y),sn=Math.sin(r1.y);r1.p.x=sd.pos.x-(c*cl.x+sn*cl.z);r1.p.z=sd.pos.z-(-sn*cl.x+c*cl.z);}
+  // the screens, in rig space: swing round the head so the main one is in front, at eye height
+  const list=[];if(WORK.on)for(const S of SCR){if(!S.g.visible)continue;if(S.idx>0&&!(S.idx===1?WS2_FREE:WS3_FREE))continue;S.g.updateMatrixWorld(true);list.push({S,L:rigInv.clone().multiply(S.g.matrixWorld)});}
+  let dYaw=0,dy=0;const m=list.find(o=>o.S.idx===0);
+  if(m){const p=new V3().setFromMatrixPosition(m.L),v=p.clone().sub(cl);dYaw=_wrap(cyaw-Math.atan2(-v.x,-v.z));dy=(cl.y-.06)-p.y;
+    const dist=Math.hypot(v.x,v.z),want=clamp(dist,.55,2.6);if(Math.abs(want-dist)>.01){const k=want/Math.max(.01,dist);for(const o of list){const q=new V3().setFromMatrixPosition(o.L).sub(cl);q.x*=k;q.z*=k;o.L.setPosition(q.add(cl));}}}
+  Object.assign(CEN,{on:true,t:0,cl,r0,r1,list,dYaw,dy,light:LIGHT.on});}
+const _cm=new THREE.Matrix4(),_cRy=new THREE.Matrix4(),_ct=new THREE.Matrix4();
+function cenTick(dt){if(!CEN.on)return;CEN.t+=dt;const k=Math.min(1,CEN.t/CEN.dur),e=1-Math.pow(1-k,3);
+  rig.position.lerpVectors(CEN.r0.p,CEN.r1.p,e);rig.rotation.y=CEN.r0.y+_wrap(CEN.r1.y-CEN.r0.y)*e;rig.updateMatrixWorld(true);
+  const cl=CEN.cl;_cm.makeTranslation(cl.x,cl.y+CEN.dy*e,cl.z).multiply(_cRy.makeRotationY(CEN.dYaw*e)).multiply(_ct.makeTranslation(-cl.x,-cl.y,-cl.z)); // rotate round the head, lift to eye height
+  for(const o of CEN.list){const M=rig.matrixWorld.clone().multiply(_cm).multiply(o.L);M.decompose(o.S.g.position,o.S.g.quaternion,o.S.g.scale);o.S.g.scale.set(1,1,1);wsFreeze(o.S);}
+  if(CEN.list.length){wsLayout();ws2Layout();}
+  if(k<1)return;CEN.on=false;
+  if(CEN.list.length){WS_ANCHOR.yaw+=CEN.dYaw+_wrap(CEN.r1.y-CEN.r0.y);camera.getWorldPosition(WS_ANCHOR.p);}
+  if(LIGHT.on)ltPlace();
+  caption(active&&!LIGHT.on?'（センタリングしました：お店と画面を正面に合わせました）':'（センタリングしました）',2.5);}
+// the Quest's own recentre (hold the Meta button): keep the desk window on the real keyboard, then centre like above
+renderer.xr.addEventListener('sessionstart',()=>{const rs=renderer.xr.getReferenceSpace();if(!rs||!rs.addEventListener)return;
+  rs.addEventListener('reset',e=>{try{if(e.transform&&('hx' in WS_SAVE)){const T=new THREE.Matrix4().fromArray(e.transform.matrix),p=new V3(WS_SAVE.hx,WS_SAVE.hy,WS_SAVE.hz).applyMatrix4(T); // maps the old space to the new one
+      const fy=new V3(0,0,-1).transformDirection(T);WS_SAVE.hx=p.x;WS_SAVE.hy=p.y;WS_SAVE.hz=p.z;WS_SAVE.hyaw=(WS_SAVE.hyaw||0)+Math.atan2(-fy.x,-fy.z);wsSaveNow();wsLayout();}}catch(x){}
+    setTimeout(centerAll,60);});});
 const _rigM0=new THREE.Matrix4();
 function wsCarryBegin(){rig.updateMatrixWorld(true);_rigM0.copy(rig.matrixWorld);}
 function wsCarryEnd(){rig.updateMatrixWorld(true);const d=new THREE.Matrix4().multiplyMatrices(rig.matrixWorld,_rigM0.clone().invert()); // how the rig moved: move the screens with it
@@ -2948,7 +2987,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();PERF.t0=now;const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
-  const xr=renderer.xr.isPresenting;trTick(dt);if(LIGHT.go){const f=LIGHT.go;LIGHT.go=null;f();}if(LIGHT.on&&xr){ltTick(dt);return;}camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
+  const xr=renderer.xr.isPresenting;trTick(dt);cenTick(dt);if(LIGHT.go){const f=LIGHT.go;LIGHT.go=null;f();}if(LIGHT.on&&xr){ltTick(dt);return;}camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
