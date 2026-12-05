@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05b</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05c</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -180,7 +180,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     </div>
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05b</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05c</div>
   </div>
 </section>
 
@@ -2795,6 +2795,26 @@ function ltPlace(){camLocalFix();const c=camera.getWorldPosition(new V3()),f=new
 const LT_KEEP=()=>new Set([rig,wsGroup,ws2Group,ws3Group,macBtn.mesh,ltBar,...controllers.map(c=>c.userData.dot)]);
 // ---- moving between the real room (passthrough) and the lounge inside one session: the PC screens stay where they are
 const xrIsAR=()=>renderer.xr.isPresenting&&(xrMode==='ar'||!!window.__xrPT);
+// the transition: the other world opens in a soft-edged circle where you look and spreads until it fills the view,
+// with a faint ring of light on the edge. A sphere round the head erases the lounge (alpha -> passthrough) behind the PC screens.
+const TR_VS='varying vec3 vP;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}';
+const TR_TH='float th=acos(clamp(dot(normalize(vP),vec3(0.,0.,-1.)),-1.,1.));';
+const TRMAT=new THREE.ShaderMaterial({uniforms:{uR:{value:0},uF:{value:.55},uInv:{value:0}},vertexShader:TR_VS,
+  fragmentShader:'varying vec3 vP;uniform float uR;uniform float uF;uniform float uInv;void main(){'+TR_TH+'float a=1.-smoothstep(uR-uF,uR+uF,th);if(uInv>.5)a=1.-a;gl_FragColor=vec4(0.,0.,0.,a);}',
+  transparent:true,depthTest:false,depthWrite:false,side:THREE.BackSide,
+  blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
+TRMAT.userData.graded=true;
+const TRRIM=new THREE.ShaderMaterial({uniforms:{uR:{value:0},uK:{value:0}},vertexShader:TR_VS,
+  fragmentShader:'varying vec3 vP;uniform float uR;uniform float uK;void main(){'+TR_TH+'float d=(th-uR)/.16;float a=exp(-d*d)*.32*uK;gl_FragColor=vec4(vec3(.78,.9,1.)*a,a);}',
+  transparent:true,depthTest:false,depthWrite:false,side:THREE.BackSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor});
+TRRIM.userData.graded=true;
+const trSphere=new THREE.Mesh(new THREE.SphereGeometry(.3,48,24),TRMAT),trRim=new THREE.Mesh(trSphere.geometry,TRRIM);
+for(const [m,o] of [[trSphere,19],[trRim,19.5]]){m.renderOrder=o;m.frustumCulled=false;m.visible=false;m.userData.noOutline=true;camera.add(m);} // after the lounge, before the screens (20+)
+const TR={on:false,t:0,dur:1.5,dir:'',done:null};
+function trSet(k){const e=k*k*(3-2*k),f=TRMAT.uniforms.uF.value,R=-f+e*(1.75+2*f); /* ends just past the edge of the headset's view (the switch happens then) */TRMAT.uniforms.uR.value=R;TRRIM.uniforms.uR.value=R;TRRIM.uniforms.uK.value=Math.sin(Math.PI*k);}
+function trStart(dir,done){TR.on=true;TR.t=0;TR.dir=dir;TR.done=done;TRMAT.uniforms.uInv.value=dir==='lounge'?1:0;trSet(0);trSphere.visible=trRim.visible=true;}
+function trTick(dt){if(!TR.on)return;TR.t+=dt;const k=Math.min(1,TR.t/TR.dur);trSet(k);if(k<1)return;
+  TR.on=false;trSphere.visible=trRim.visible=false;const d=TR.done;TR.done=null;d&&d();}
 const _rigM0=new THREE.Matrix4();
 function wsCarryBegin(){rig.updateMatrixWorld(true);_rigM0.copy(rig.matrixWorld);}
 function wsCarryEnd(){rig.updateMatrixWorld(true);const d=new THREE.Matrix4().multiplyMatrices(rig.matrixWorld,_rigM0.clone().invert()); // how the rig moved: move the screens with it
@@ -2812,16 +2832,16 @@ function ltRestore(){ // show the lounge again (the rig is put back by the calle
   LIGHT.on=false;for(const o of LIGHT.hid)o.visible=true;LIGHT.hid=[];scene.background=LIGHT.bg;scene.fog=LIGHT.fog;
   if(LIGHT.audio&&audio.ctx)audio.ctx.resume().catch(()=>{});ltBar.visible=false;macBtn.mesh.visible=false;MAC.a=0;xrMode=LIGHT.mode||'vr';if(LIGHT.choice&&choiceQ)choicePanel.visible=true;LIGHT.choice=false;wsGroup.visible=WORK.on;}
 // lounge -> real room (needs a passthrough-capable session)
-function toPassthrough(){if(!xrIsAR()||LIGHT.on||fade)return;
-  withFade(()=>{LIGHT.go=()=>{wsCarryBegin();LIGHT.resume=active?{space,seatIdx}:null;ltSetup();wsCarryEnd();};});}
+function toPassthrough(){if(!xrIsAR()||LIGHT.on||fade||TR.on)return;
+  trStart('pt',()=>{wsCarryBegin();LIGHT.resume=active?{space,seatIdx}:null;ltSetup();wsCarryEnd();});} // the room opens up; once it fills the view the lounge is put away
 // real room -> lounge ('cafe' / 'bar'); back to the same seat if we came from there
-function toLounge(sp){if(!LIGHT.on||fade)return;sp=sp||(LIGHT.resume&&LIGHT.resume.space)||'cafe';
-  withFade(()=>{LIGHT.go=()=>{const r=LIGHT.resume;ltRestore();
+function toLounge(sp){if(!LIGHT.on||fade||TR.on)return;sp=sp||(LIGHT.resume&&LIGHT.resume.space)||'cafe';
+  LIGHT.go=()=>{trStart('lounge',null); /* starts fully erased: still all room this frame, then the lounge opens up */const r=LIGHT.resume;ltRestore();
     if(r&&r.space===sp){wsCarryBegin();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);active=true;wsCarryEnd();}
-    else enter(sp); // (applySeat carries the screens)
+    else{enter(sp);fade=null;blackout.material.opacity=0;} // (applySeat carries the screens; no fade-to-black: the wipe does it)
     LIGHT.resume=null;WORK.hidePanel=true;WORK.t=0;WORK.nextServe=rand(1500,2100);WORK.nextRest=3000;
-    wsHole.visible=WORK.on&&(xrMode==='ar'||PT.on);layoutMenu();wsRefresh();syncMenuBtn();};});}
-renderer.xr.addEventListener('sessionend',()=>{if(!LIGHT.on)return;if(WORK.live)macStop();ltRestore();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);LIGHT.resume=null;
+    wsHole.visible=WORK.on&&(xrMode==='ar'||PT.on);layoutMenu();wsRefresh();syncMenuBtn();};}
+renderer.xr.addEventListener('sessionend',()=>{TR.on=false;TR.done=null;trSphere.visible=trRim.visible=false;if(!LIGHT.on)return;if(WORK.live)macStop();ltRestore();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);LIGHT.resume=null;
   WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;ws3Group.visible=false;wsHole.visible=false;fade=null;blackout.material.opacity=0;});
 async function enterLight(){
   try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
@@ -2928,7 +2948,7 @@ const robotLines=['「{smile}今夜の雨は細かいですね。こういう夜
 let lastT=performance.now(),t=0,bbT=0,glassT=0,idleT=40,uiClock=0;
 function tick(){
   const now=performance.now();PERF.t0=now;const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);lastT=now;t+=dt;perfTick(rawDt,renderer.xr.isPresenting);
-  const xr=renderer.xr.isPresenting;if(LIGHT.go){const f=LIGHT.go;LIGHT.go=null;f();}if(LIGHT.on&&xr){ltTick(dt);return;}camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
+  const xr=renderer.xr.isPresenting;trTick(dt);if(LIGHT.go){const f=LIGHT.go;LIGHT.go=null;f();}if(LIGHT.on&&xr){ltTick(dt);return;}camLocalFix();sbTick();sbVrLite(xr);seatCalTick();
   if(KISSCAM.back){camera.translateZ(-KISSCAM.back);KISSCAM.back=0;}
   KISSCAM.k=0;KISSCAM.who=null;if(!xr)for(const r of robots)if(r&&r.space===space&&r.kissAmt&&r.kissAmt()>KISSCAM.k){KISSCAM.k=r.kissAmt();KISSCAM.who=r;}
   if(KISSCAM.who&&active){const hp=KISSCAM.who.headPos(new V3()),cp=camera.getWorldPosition(new V3()),d=hp.sub(cp); // turn the view onto her face as she leans in
