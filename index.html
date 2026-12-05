@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05f</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05g</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -179,8 +179,9 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
       <span class="status" id="vrstatus">VR対応を確認中…</span>
     </div>
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
+    <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05f</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05g</div>
   </div>
 </section>
 
@@ -2490,8 +2491,8 @@ const lineG=new THREE.BufferGeometry().setFromPoints([new V3(0,0,0),new V3(0,0,-
 const tmpM=new THREE.Matrix4();let snapLatch=false;
 const controllers=[0,1].map(i=>{
   const c=renderer.xr.getController(i);rig.add(c);
-  const line=new THREE.Line(lineG,new THREE.LineBasicMaterial({color:0xffc27a,transparent:true,opacity:.7}));line.scale.z=1.5;c.add(line);
-  const dot=glowSprite(0xffc27a,.04);dot.visible=false;scene.add(dot);
+  const line=new THREE.Line(lineG,new THREE.LineBasicMaterial({color:0xffc27a,transparent:true,opacity:.7}));line.scale.z=1.5;line.renderOrder=26;c.add(line);
+  const dot=glowSprite(0xffc27a,.04);dot.renderOrder=27;dot.visible=false;scene.add(dot);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.035,.03,.11),new THREE.MeshStandardMaterial({color:0x2a2834,metalness:.5,roughness:.4}));body.position.z=.03;c.add(body);
   c.userData={line,dot,hover:null,body};c.addEventListener('connected',e=>{c.userData.isHand=!!(e.data&&e.data.hand);});
   c.addEventListener('selectend',()=>{c.userData.sel=false;wsRayEnd(c);});c.addEventListener('selectstart',()=>{c.userData.sel=true;});
@@ -2527,7 +2528,7 @@ async function setupVR(){
   try{const ok=await navigator.xr.isSessionSupported('immersive-vr');
     if(ok){btn.disabled=false;st.textContent='VRヘッドセットを利用できます。';}
     else st.textContent='VRヘッドセットが見つかりません。PC・スマホで楽しめます。';
-    if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){AR_OK=true;$('seamrow').hidden=false;const a=$('arbtn');a.hidden=false;a.disabled=false;const l=$('ltbtn');l.hidden=false;l.disabled=false;}
+    if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){AR_OK=true;$('seamrow').hidden=false;$('xlrow').hidden=!window.XRMediaBinding;const a=$('arbtn');a.hidden=false;a.disabled=false;const l=$('ltbtn');l.hidden=false;l.disabled=false;}
   }catch(e){st.textContent='この表示環境ではVRが許可されていません。HTMLファイルを自分のサーバーで開くとVRで入れます。';}
 }
 $('vrbtn').addEventListener('click',async()=>{
@@ -2535,7 +2536,7 @@ $('vrbtn').addEventListener('click',async()=>{
   try{
     // On a headset with passthrough (Quest) the VR visit runs in an 'immersive-ar' session that is fully covered by the café,
     // so the desk window (see your real keyboard and mouse) can be switched on at any time. Otherwise a plain VR session.
-    let s=null,pt=false;const opt={optionalFeatures:['local-floor','bounded-floor','hand-tracking']};
+    let s=null,pt=false;const opt={optionalFeatures:XR_OPT()};
     // plain VR (an 'immersive-ar' session composites the camera feed every frame even when it is covered, which cost a lot of frame time on Quest);
     // the desk window is available when entering through the passthrough work-mode button
     if(AR_OK&&WS_SAVE.seam!==false){try{s=await navigator.xr.requestSession('immersive-ar',opt);pt=true;}catch(e){s=null;}}
@@ -2550,7 +2551,7 @@ $('vrbtn').addEventListener('click',async()=>{
 $('arbtn').addEventListener('click',async()=>{
   audio.init();
   try{
-    const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+    const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:XR_OPT()});
     renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);xrMode='ar';window.__xrAR=true;layoutMenu();
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
     enter('cafe');if(!WORK.on)toggleWork();wsHole.visible=true;wsRecenter();
@@ -2590,11 +2591,14 @@ function wsDrawPh(){const g=wsPh.getContext('2d'),W=1280,H=720;g.fillStyle='#0d0
 const wsGroup=new THREE.Group();wsGroup.visible=false;scene.add(wsGroup);wsGroup.rotation.order='YXZ';
 const WS_ANCHOR={p:new V3(0,1.3,0),yaw:0,set:false};let WS_FREE=null;
 // screens: no frame, rounded corners (like Vision Pro windows). uRS = size in metres, set by the layouts
-function wsRound(mat){const u={value:new THREE.Vector2(1,.5625)};mat.userData.rs=u;mat.onBeforeCompile=sh=>{sh.uniforms.uRS=u;
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform vec2 uRS;\nvoid main() {').replace('#include <output_fragment>',
-  '{vec2 q=(vUv-.5)*uRS;float r=min(.035,.2*min(uRS.x,uRS.y));vec2 d=abs(q)-(uRS*.5-r);float e=length(max(d,0.))-r;diffuseColor.a*=1.-smoothstep(-.0012,.0012,e);}\n#include <output_fragment>');};
-  mat.customProgramCacheKey=()=>'wsround';return mat;}
-const wsRS=(S,w,h)=>{const u=S.mat.userData.rs;if(u)u.value.set(w,h);};
+function XR_OPT(){return ['local-floor','bounded-floor','hand-tracking'].concat(WS_SAVE.layers!==false&&window.XRMediaBinding?['layers']:[]);}
+function wsRound(mat){const u={value:new THREE.Vector2(1,.5625)},ur={value:.035},uh={value:0};mat.userData.rs=u;mat.userData.rad=ur;mat.userData.hole=uh;
+  mat.onBeforeCompile=sh=>{sh.uniforms.uRS=u;sh.uniforms.uRad=ur;sh.uniforms.uHole=uh;
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform vec2 uRS;uniform float uRad;uniform float uHole;\nvoid main() {').replace('#include <output_fragment>',
+  '{vec2 q=(vUv-.5)*uRS;float r=max(.0001,min(uRad,.2*min(uRS.x,uRS.y)));vec2 d=abs(q)-(uRS*.5-r);float e=length(max(d,0.))-r;diffuseColor.a*=1.-smoothstep(-.0012,.0012,e);}\n#include <output_fragment>')
+  .replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(uHole>.5)gl_FragColor=vec4(0.,0.,0.,gl_FragColor.a);');};
+  mat.customProgramCacheKey=()=>'wsround2';mat.stencilWrite=true;mat.stencilRef=1;mat.stencilFunc=THREE.AlwaysStencilFunc;mat.stencilZPass=THREE.ReplaceStencilOp;return mat;}
+const wsRS=(S,w,h)=>{const u=S.mat.userData.rs;if(u){u.value.set(w,h);S.mat.userData.rad.value=S.curveR?0:.035;}}; // the curved wide screen keeps square corners
 const wsScreenMat=wsRound(new THREE.MeshBasicMaterial({map:wsPhTex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true})); // transparent list so it draws after the shop's glass
 const wsScreen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wsScreenMat);wsScreen.renderOrder=21;wsGroup.add(wsScreen);
 const wsBezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));wsBezel.renderOrder=20;wsBezel.position.z=-.002;wsBezel.visible=false;wsGroup.add(wsBezel);
@@ -2761,7 +2765,7 @@ function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}ca
 const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
 function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
 function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
-function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(1.05,l+.5):Math.max(.7,l+.32);
+function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(1.6,l+.9):Math.max(.7,l+.32);
   const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=wsMainW()*(vw&&vh?vh/vw:ultra?1440/5120:10/16);
   wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
 // how the Mac's screens are shown — chosen freely, also while connected (the Mac switches over)
@@ -2891,7 +2895,7 @@ function toLounge(sp){if(!LIGHT.on||fade||TR.on)return;sp=sp||(LIGHT.resume&&LIG
 renderer.xr.addEventListener('sessionend',()=>{TR.on=false;TR.done=null;trSphere.visible=trRim.visible=false;if(!LIGHT.on)return;if(WORK.live)macStop();ltRestore();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);LIGHT.resume=null;
   WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;ws3Group.visible=false;wsHole.visible=false;fade=null;blackout.material.opacity=0;});
 async function enterLight(){
-  try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:XR_OPT()});
     audio.init();renderer.xr.setReferenceSpaceType('local-floor');let nat=1;try{nat=XRWebGLLayer.getNativeFramebufferScaleFactor(s)||1;}catch(e){}renderer.xr.setFramebufferScaleFactor(clamp(Math.max(PERF.res||1,nat),1,1.6));await renderer.xr.setSession(s); /* screen-only: native resolution for sharp text */
     window.__xrAR=true;camera.position.set(0,0,0);camera.rotation.set(0,0,0);LIGHT.resume=null;ltSetup();LIGHT.mode='ar';
     s.addEventListener('end',()=>{xrMode='vr';window.__xrAR=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
@@ -2927,6 +2931,32 @@ function smTick(){if(!SM.open)return;const a=SM.anchor;if(!a||!visDeep(a)){smClo
 const scrPill=makeButton(.24,.042,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffffff');const n=WORK.live&&MAC.ready&&MAC.name?MAC.name:'パソコンの画面';
   let t=n;g.font=`600 ${H*.4}px ${JPFONT}`;while(g.measureText(t+'…  ›').width>W-H*.8&&t.length>2)t=t.slice(0,-1);glassText(g,(t===n?t:t+'…')+'  ›',W/2,H/2,H*.4,600,'#ffffff','center');},()=>smToggle(scrPill.mesh,-1));
 wsGroup.add(scrPill.mesh);window.__scrPill=scrPill;if(window.__wsh)wsLayout();
+/* ---------- high-quality layers: each live screen is a Quest compositor layer under the 3D picture; the screen mesh cuts a hole to it ---------- */
+const XL={on:false,bind:null,sess:null,lay:[null,null,null],kind:['','',''],list:'',fail:0};
+const XL_DUMMY=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);XL_DUMMY.needsUpdate=true;
+const XL_VID=()=>[wsVideo,ws2Video,ws3Video],XL_TEX=()=>[wsVTex,ws2Tex,ws3Tex],XL_LIVE=i=>[WORK.live,WORK.live2,WORK.live3][i];
+renderer.xr.addEventListener('sessionstart',()=>{const s=renderer.xr.getSession();XL.sess=s;XL.lay=[null,null,null];XL.kind=['','',''];XL.list='';XL.on=false;
+  try{if(s.renderState.layers!==undefined&&window.XRMediaBinding&&WS_SAVE.layers!==false&&renderer.xr.getBaseLayer()instanceof XRProjectionLayer){XL.bind=new XRMediaBinding(s);XL.on=true;}}catch(e){console.warn('layers off',e);}});
+renderer.xr.addEventListener('sessionend',()=>{XL.on=false;XL.bind=null;XL.sess=null;XL.lay=[null,null,null];for(const S of SCR)xlHole(S,false);});
+function xlHole(S,on){const m=S.mat;if(!m.userData.hole)return;m.userData.hole.value=on?1:0;
+  if(on){m.blending=THREE.CustomBlending;m.blendSrc=THREE.ZeroFactor;m.blendDst=THREE.OneMinusSrcAlphaFactor;m.blendSrcAlpha=THREE.ZeroFactor;m.blendDstAlpha=THREE.OneMinusSrcAlphaFactor;if(m.map!==XL_DUMMY){m.userData.liveMap=m.map;m.map=XL_DUMMY;}} // the video is not uploaded to WebGL at all
+  else{m.blending=THREE.NormalBlending;if(m.map===XL_DUMMY){m.map=m.userData.liveMap||XL_TEX()[S.idx];}}}
+const _xlM=new THREE.Matrix4(),_xlI=new THREE.Matrix4(),_xlP=new V3(),_xlQ=new THREE.Quaternion(),_xlS=new V3(),_xlO=new V3();
+function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenceSpace();if(!space)return;const proj=renderer.xr.getBaseLayer();
+  rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
+  for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
+    const kind=want?(S.curveR?'cyl':'quad'):'';let L=XL.lay[i];
+    if(L&&kind!==XL.kind[i]){XL.lay[i]=null;XL.kind[i]='';L=null;XL.list='';} // (dropped from the layer list below; the browser frees it)
+    S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
+    _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
+    if(kind&&!L){try{const tf=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
+        L=kind==='cyl'?XL.bind.createCylinderLayer(v,{space,layout:'mono',transform:tf,radius:R,centralAngle:w/R,aspectRatio:w/h}):XL.bind.createQuadLayer(v,{space,layout:'mono',transform:tf,width:w,height:h});
+        XL.lay[i]=L;XL.kind[i]=kind;}catch(e){console.warn('layer',e);XL.fail++;L=null;}}
+    if(L){try{L.transform=new XRRigidTransform({x:_xlP.x,y:_xlP.y,z:_xlP.z},{x:_xlQ.x,y:_xlQ.y,z:_xlQ.z,w:_xlQ.w});
+        if(kind==='cyl'){L.radius=R;L.centralAngle=w/R;L.aspectRatio=w/h;}else{L.width=w;L.height=h;}}catch(e){}list+=i;}
+    xlHole(S,!!L);}
+  if(list!==XL.list){XL.list=list;try{XL.sess.updateRenderState({layers:XL.lay.filter(Boolean).concat([proj])});}catch(e){console.warn('layers',e);XL.fail=3;}}}
+{const prev=scene.onBeforeRender;scene.onBeforeRender=function(r,sc,cam,rt){if(renderer.xr.enabled&&renderer.xr.isPresenting)xlTick();if(prev)prev.apply(this,arguments);};}
 function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;if(fade.phase==='out'){blackout.material.opacity=Math.min(1,fade.t/.45);if(fade.t>=.45){const cb=fade.cb;fade={t:0,phase:'in'};cb&&cb();}}
     else{blackout.material.opacity=Math.max(0,1-fade.t/.7);if(fade.t>=.7)fade=null;}}
@@ -2934,10 +2964,10 @@ function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   updateVRPointers();macTick(dt);
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
   const lt=(capT>0?captionText:'')+'|'+macStatusText();if(lt!==ltLast){ltLast=lt;ltLayout();ltStat.redraw();ltBtns.forEach(b=>b.redraw());}
-  ltBar.visible=!WORK.live;if(WORK.live&&capT>0&&captionText&&wsCapText!==captionText){wsCapText=captionText;wsCap.redraw();}wsCap.mesh.visible=capT>0&&WORK.live&&!!wsCapText;smTick();updateHands(dt,true);updateGreyHands(true);for(const H of HANDS){H.jm.visible=H.bm.visible=false;if(H.mesh)H.mesh.o.visible=false;}for(const g of grips)if(g.userData.hm)g.userData.hm.holder.visible=false; // passthrough: your own hands and controllers are seen as they are
+  ltBar.visible=!WORK.live;if(WORK.live&&capT>0&&captionText&&wsCapText!==captionText){wsCapText=captionText;wsCap.redraw();}wsCap.mesh.visible=capT>0&&WORK.live&&!!wsCapText;smTick();updateHands(dt,true);updateGreyHands(true);for(const H of HANDS)if(H.mesh)H.jm.visible=H.bm.visible=false;hmatOverScreen(true); // passthrough: your own hands are seen as they are; over a screen, the grey hand shows where they are
   renderer.render(scene,camera);camLocalFix();}
 $('ltbtn').addEventListener('click',enterLight);
-$('seam').checked=WS_SAVE.seam!==false;$('seam').addEventListener('change',e=>{WS_SAVE.seam=e.target.checked;wsSaveNow();});
+$('xlchk').checked=WS_SAVE.layers!==false;$('xlchk').addEventListener('change',e=>{WS_SAVE.layers=e.target.checked;wsSaveNow();});$('seam').checked=WS_SAVE.seam!==false;$('seam').addEventListener('change',e=>{WS_SAVE.seam=e.target.checked;wsSaveNow();});
 $('macpair').addEventListener('click',()=>macPair());
 $('macmode').value=macMode();$('macmode').addEventListener('change',e=>macSetMode(e.target.value));
 if(macPaired())macSay('ペアリング済み：'+WS_SAVE.mac.name);
@@ -3061,7 +3091,7 @@ function tick(){
   if(thunderFlash>0){scene.fog.color.setRGB(.08+thunderFlash*.5,.04+thunderFlash*.5,.14+thunderFlash*.6);scene.background.copy(scene.fog.color);}else{scene.fog.color.copy(DAY.sky);scene.background.copy(DAY.sky);}
   if(active){
     if(!xr){rig.rotation.y=SPACES[space].seats[seatIdx].yaw+yaw;camera.rotation.set(pitch,0,0);}
-    else{updateVRPointers();macTick(dt);smTick();}
+    else{updateVRPointers();macTick(dt);smTick();hmatOverScreen(false);}
     if(seatIdx===SPACES[space].spawn&&!breathOn){loveTime+=dt;if(loveTime>90){loveTime=0;addLove(1);}}
     girlsTalkT-=dt;if(girlsTalkT<=0&&!WORK.on){girlsTalkT=startGirlsTalk()?rand(80,140):rand(10,20);}
     idleT-=dt;updateWork(dt);if(idleT<=0){idleT=rand(55,95)*(loveStageOf(FOCUS)<=1?2:1);if(!breathOn&&!choiceQ&&!WORK.on){const pc=presentChars();setFocus(pc.length?pick(pc):'yui');if(loveStage()>=2&&Math.random()<.3&&askQuestion()){}else{const pool=lovePool(TX().LOVE_IDLE,loveStage()).concat(memoryLines(),timeBand()==='late'||timeBand()==='dawn'?LATE_IDLE:[]);caption(staffName()+'「'+pick(pool)+'」');}}}
@@ -3559,13 +3589,14 @@ const HCH=[[1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,
 const HMAT=new THREE.MeshBasicMaterial({color:0xb9bdc4,transparent:true,opacity:.55,fog:false,toneMapped:false}); // flat, see-through grey (no shading)
 HMAT.depthWrite=false;HMAT.userData.graded=true;HMAT.customProgramCacheKey=()=>'qhand2';
 // depth-only twin drawn first, so only the front surface of the hand shows through (no darker overlapping fingers)
+function hmatOverScreen(on){if(HMAT.stencilWrite===on)return;HMAT.stencilWrite=on;HMAT.stencilRef=1;HMAT.stencilFunc=on?THREE.EqualStencilFunc:THREE.AlwaysStencilFunc;HMAT.stencilZPass=THREE.KeepStencilOp;HMAT.stencilFail=THREE.KeepStencilOp;HMAT.stencilZFail=THREE.KeepStencilOp;}
 const HMAT_DEPTH=new THREE.MeshBasicMaterial({colorWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});HMAT_DEPTH.userData.graded=true;
 // (the twin and the grey hand use different shaders, so on Quest their depths can differ by a hair and the grey hand vanished for a frame now and then:
 //  the offset keeps the twin just behind the hand's front surface, while fingers further back stay hidden)
 const HMODEL={left:null,right:null};
 function loadHands(){if(!THREE.GLTFLoader)return;for(const side of ['left','right'])new THREE.GLTFLoader().load(HAND_URL+side+'.glb',gl=>{
     const arm=gl.scene.children[0];const ms=[];arm.traverse(o=>{if(o.isMesh)ms.push(o);});
-    for(const o of ms){o.material=HMAT;o.frustumCulled=false;o.userData.noBatch=true;o.userData.noOutline=true;o.renderOrder=3;
+    for(const o of ms){o.material=HMAT;o.frustumCulled=false;o.userData.noBatch=true;o.userData.noOutline=true;o.renderOrder=25; /* over the PC screens */
       if(o.isSkinnedMesh){const d=new THREE.SkinnedMesh(o.geometry,HMAT_DEPTH);d.bind(o.skeleton,o.bindMatrix);d.frustumCulled=false;d.userData.noBatch=d.userData.noOutline=true;d.renderOrder=2;o.parent.add(d);}}
     const bones=HJ.map(n=>arm.getObjectByName(n));HMODEL[side]={tpl:arm,bind:bones.map(b=>b?{p:b.position.clone(),q:b.quaternion.clone()}:null)};},undefined,e=>console.warn('hand model not loaded:',e));}
 function handInst(side){const M=HMODEL[side];if(!M)return null;const o=THREE.SkeletonUtils.clone(M.tpl);return {o,side,bind:M.bind,bones:HJ.map(n=>o.getObjectByName(n))};}
@@ -3655,7 +3686,7 @@ function wsApplyCurve(w){const S=SCR[0];
   if(WORK.layout!=='ultra'){if(S.curveR){S.curveR=0;wsScreen.geometry.dispose();wsScreen.geometry=WS_FLAT_GEO;wsCurveKey='';}return;}
   const c=camera.getWorldPosition(new V3()),R=clamp(Math.hypot(wsGroup.position.x-c.x,wsGroup.position.z-c.z),.7,3),key=w.toFixed(3)+'|'+R.toFixed(2);if(key===wsCurveKey)return;
   wsCurveKey=key;wsScreen.geometry=wsCurveGeo(w,R,S.curveR?wsScreen.geometry:null);S.curveR=R;}
-const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||1.9):Object.assign(WS_DEF(),WS_SAVE).w;
+const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||2.5):Object.assign(WS_DEF(),WS_SAVE).w;
 const WSG={ray:null};window.__wsh=true;
 function wsHandleLayout(w,h,S){S=S||SCR[0];const R=S.curveR||0;S.handle.position.set(0,-h/2-.032,.002);
   for(const c of S.corners){const x=w/2+.012;if(R){const ph=x/R;c.position.set(c.userData.sd*R*Math.sin(ph),-h/2-.012,R*(1-Math.cos(ph))+.002);c.rotation.y=-c.userData.sd*ph;}else{c.position.set(c.userData.sd*x,-h/2-.012,.002);c.rotation.y=0;}}}
@@ -3686,7 +3717,10 @@ function wsHold(S,on){if(typeof S==='boolean'){on=S;S=SCR[0];}S.held=Math.max(0,
 const _wr=new THREE.Raycaster();
 function wsRayFrom(src,out){if(src==='mouse'){out.setFromCamera(WSG.ndc,camera);return out;}const m=new THREE.Matrix4().extractRotation(src.matrixWorld);out.ray.origin.setFromMatrixPosition(src.matrixWorld);out.ray.direction.set(0,0,-1).applyMatrix4(m);return out;}
 function wsRayStart(src){if(!WORK.on)return false;const r=wsRayFrom(src,_wr),objs=[];for(const S of SCR)if(S.g.visible)objs.push(S.handle,...S.corners);if(!objs.length)return false;
-  const hits=r.intersectObjects(objs,false);if(!hits.length)return false;const o=hits[0].object,S=SCR.find(x=>x.handle===o||x.corners.includes(o));
+  const hits=r.intersectObjects(objs,false);
+  if(!hits.length){let best=null,bd=1e9;for(const S of SCR){if(!S.g.visible)continue;for(const k of S.corners){const p=k.getWorldPosition(new V3()),d=r.ray.distanceToPoint(p);if(d<wsCornerReach(r.ray,p)&&d<bd){bd=d;best={S,k};}}}
+    if(!best)return false;WSG.ray={src,S:best.S,kind:'resize',lx0:Math.max(.05,Math.abs(best.k.position.x)),w0:wsWidth(best.S)};wsHold(best.S,true);return true;}
+  const o=hits[0].object,S=SCR.find(x=>x.handle===o||x.corners.includes(o));
   if(o===S.handle)WSG.ray={src,S,kind:'move',dist:hits[0].distance,off:S.g.position.clone().sub(hits[0].point)};
   else{const l=S.g.worldToLocal(hits[0].point.clone());WSG.ray={src,S,kind:'resize',lx0:Math.max(.05,Math.abs(l.x)),w0:wsWidth(S)};}
   wsHold(S,true);return true;}
@@ -3694,14 +3728,15 @@ function wsRayEnd(src){if(WSG.ray&&WSG.ray.src===src){const S=WSG.ray.S;WSG.ray=
 function wsRayUpdate(){const R=WSG.ray;if(!R)return;const r=wsRayFrom(R.src,_wr),G=R.S.g;
   if(R.kind==='move'){G.position.copy(r.ray.origin).addScaledVector(r.ray.direction,R.dist).add(R.off);wsFaceEye(R.S);wsFreeze(R.S);}
   else{const n=new V3(0,0,1).applyQuaternion(G.quaternion),pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,G.position),pt=new V3();if(r.ray.intersectPlane(pl,pt)){const l=G.worldToLocal(pt);wsSetWidth(R.S,R.w0*Math.abs(l.x)/R.lx0);}}}
-const _hvN=new V3(),_hvQ=new THREE.Quaternion(),_hvP=new THREE.Plane(),_hvO=new V3(),_hvM=new THREE.Matrix4(),_hvR=new THREE.Ray(),_hvX=new V3();
+const _hvM=new THREE.Matrix4(),_hvR=new THREE.Ray(),_hvX=new V3();
+function wsCtlRay(c,r){_hvM.identity().extractRotation(c.matrixWorld);r.origin.setFromMatrixPosition(c.matrixWorld);r.direction.set(0,0,-1).applyMatrix4(_hvM);return r;}
+const wsCornerReach=(r,p)=>clamp(.06*r.origin.distanceTo(p),.07,.16); // a corner far away gets a bigger target
 function wsHandleHover(){ // the bar grows / corners appear when a hand or pointer comes close
   for(const S of SCR){let near=false,cnr=false;if(WORK.on&&S.g.visible){for(const H of HANDS){if(!H.live)continue;const p=pinchPoint(H);if(!p)continue;const t=wsHitS(S,p);if(t==='bar')near=true;if(t&&t.startsWith('corner'))cnr=true;}
       if((WSG.ray&&WSG.ray.S===S)||HANDS.some(H=>H.grab&&H.grab.S===S))near=true;
-      if(renderer.xr.isPresenting){S.g.updateMatrixWorld(true);_hvN.set(0,0,1).applyQuaternion(S.g.getWorldQuaternion(_hvQ));_hvP.setFromNormalAndCoplanarPoint(_hvN,S.g.getWorldPosition(_hvO)); // controller pointers near a corner / the bar
-        for(const c of controllers){if(!c.visible||c.userData.isHand)continue;_hvM.identity().extractRotation(c.matrixWorld);_hvR.origin.setFromMatrixPosition(c.matrixWorld);_hvR.direction.set(0,0,-1).applyMatrix4(_hvM);
-          if(!_hvR.intersectPlane(_hvP,_hvX))continue;const l=S.g.worldToLocal(_hvX);
-          for(const k of S.corners)if(Math.hypot(l.x-k.position.x,l.y-k.position.y)<.1)cnr=true;if(Math.abs(l.x-S.handle.position.x)<.12&&Math.abs(l.y-S.handle.position.y)<.05)near=true;}}}
+      if(renderer.xr.isPresenting){S.g.updateMatrixWorld(true); // controller pointers passing near a corner / the bar
+        for(const c of controllers){if(!c.visible||c.userData.isHand)continue;wsCtlRay(c,_hvR);
+          for(const k of S.corners)if(_hvR.distanceToPoint(k.getWorldPosition(_hvX))<wsCornerReach(_hvR,_hvX))cnr=true;if(_hvR.distanceToPoint(S.handle.getWorldPosition(_hvX))<.07)near=true;}}}
     S.near+=((near?1:0)-S.near)*.25;S.handle.material.opacity=.35+.6*S.near;S.handle.scale.set(1+.3*S.near,1+.25*S.near,1);
     const cw=cnr||HANDS.some(H=>H.grab&&H.grab.S===S&&H.grab.type==='resize')||(WSG.ray&&WSG.ray.S===S&&WSG.ray.kind==='resize')?.95:0;for(const c of S.corners)c.material.opacity+=(cw-c.material.opacity)*.25;}}
 
