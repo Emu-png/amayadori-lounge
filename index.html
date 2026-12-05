@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05e</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05f</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -180,7 +180,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     </div>
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05e</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05f</div>
   </div>
 </section>
 
@@ -2576,7 +2576,9 @@ async function wsPeerId(){if(WS_SAVE.remote&&crypto.subtle)return 'amayadori-r-'
 const WS_URL=new URL('share.html',location.href).href;
 const wsVideo=document.createElement('video');wsVideo.muted=true;wsVideo.playsInline=true;wsVideo.autoplay=true;
 wsVideo.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(wsVideo);
-const wsVTex=new THREE.VideoTexture(wsVideo);wsVTex.minFilter=THREE.LinearFilter;wsVTex.magFilter=THREE.LinearFilter;wsVTex.generateMipmaps=false;wsVTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+function wsFrameOnly(t,v){if(!v.requestVideoFrameCallback)return t;let last=0;const f=()=>{last=performance.now();t.needsUpdate=true;v.requestVideoFrameCallback(f);};v.requestVideoFrameCallback(f);
+  t.update=function(){if(performance.now()-last>700&&v.readyState>=v.HAVE_CURRENT_DATA)this.needsUpdate=true;};return t;} // (falls back to every frame if the browser stops reporting frames)
+const wsVTex=new THREE.VideoTexture(wsVideo);wsFrameOnly(wsVTex,wsVideo);wsVTex.minFilter=THREE.LinearFilter;wsVTex.magFilter=THREE.LinearFilter;wsVTex.generateMipmaps=false;wsVTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const wsPh=document.createElement('canvas');wsPh.width=1280;wsPh.height=720;const wsPhTex=new THREE.CanvasTexture(wsPh);
 function wsDrawPh(){const g=wsPh.getContext('2d'),W=1280,H=720;g.fillStyle='#0d0a16';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,194,122,.5)';g.lineWidth=4;g.strokeRect(2,2,W-4,H-4);
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffc27a';g.font=`700 52px ${JPFONT}`;g.fillText('パソコンの画面を待っています',W/2,170);
@@ -2587,9 +2589,15 @@ function wsDrawPh(){const g=wsPh.getContext('2d'),W=1280,H=720;g.fillStyle='#0d0
   g.fillStyle='#ff7ab6';g.font=`28px ${JPFONT}`;g.fillText(WORK.status||'',W/2,640);wsPhTex.needsUpdate=true;}
 const wsGroup=new THREE.Group();wsGroup.visible=false;scene.add(wsGroup);wsGroup.rotation.order='YXZ';
 const WS_ANCHOR={p:new V3(0,1.3,0),yaw:0,set:false};let WS_FREE=null;
-const wsScreenMat=new THREE.MeshBasicMaterial({map:wsPhTex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true}); // transparent list so it draws after the shop's glass
+// screens: no frame, rounded corners (like Vision Pro windows). uRS = size in metres, set by the layouts
+function wsRound(mat){const u={value:new THREE.Vector2(1,.5625)};mat.userData.rs=u;mat.onBeforeCompile=sh=>{sh.uniforms.uRS=u;
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform vec2 uRS;\nvoid main() {').replace('#include <output_fragment>',
+  '{vec2 q=(vUv-.5)*uRS;float r=min(.035,.2*min(uRS.x,uRS.y));vec2 d=abs(q)-(uRS*.5-r);float e=length(max(d,0.))-r;diffuseColor.a*=1.-smoothstep(-.0012,.0012,e);}\n#include <output_fragment>');};
+  mat.customProgramCacheKey=()=>'wsround';return mat;}
+const wsRS=(S,w,h)=>{const u=S.mat.userData.rs;if(u)u.value.set(w,h);};
+const wsScreenMat=wsRound(new THREE.MeshBasicMaterial({map:wsPhTex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true})); // transparent list so it draws after the shop's glass
 const wsScreen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wsScreenMat);wsScreen.renderOrder=21;wsGroup.add(wsScreen);
-const wsBezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));wsBezel.renderOrder=20;wsBezel.position.z=-.002;wsGroup.add(wsBezel);
+const wsBezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));wsBezel.renderOrder=20;wsBezel.position.z=-.002;wsBezel.visible=false;wsGroup.add(wsBezel);
 const wsBar=new THREE.Group();wsBar.visible=false;wsGroup.add(wsBar); // (the old button row: its actions are in the screen's menu now)
 // sliders (VR): point and pull the trigger on the bar, or hold the trigger and slide
 function makeSlider(label,get,set,lo,hi,fmt){const X0=.44;const btn=makeButton(.42,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#39ff9e');glassText(g,label,H*.45,H*.5,H*.34,600,'#ffffff');
@@ -2633,7 +2641,7 @@ function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr
   if(WS_FREE){wsGroup.position.copy(WS_FREE.pos);wsGroup.rotation.copy(WS_FREE.rot);}else{
   const fw=new V3(-Math.sin(WS_ANCHOR.yaw),0,-Math.cos(WS_ANCHOR.yaw));wsGroup.position.copy(WS_ANCHOR.p).addScaledVector(fw,D.d);wsGroup.position.y=WS_ANCHOR.p.y+D.y;
   wsGroup.rotation.set(Math.atan2(D.y,D.d),WS_ANCHOR.yaw,0);} // squarely facing the eye: no keystone
-  wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);if(window.__wsh)wsApplyCurve(w);
+  wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);if(window.__wsh){wsApplyCurve(w);wsRS(SCR[0],w,h);}
   const vis=wsBtns.filter(b=>(!b.ar||xrMode==='ar'||!!window.__xrPT)&&(!b.show||b.show()));const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
   wsCap.mesh.position.set(0,h/2+.115,0);if(window.__scrPill)window.__scrPill.mesh.position.set(0,h/2+.04,.003);if(window.__wsh)ws2Layout();
   const hk=WS_SAVE.holeK||1;wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw*hk,1,D.hd*hk);wsHoleMat.uniforms.uSize.value.set(D.hw*hk,D.hd*hk);
@@ -2884,7 +2892,7 @@ renderer.xr.addEventListener('sessionend',()=>{TR.on=false;TR.done=null;trSphere
   WORK.on=false;WORK.calib=false;wsGroup.visible=false;ws2Group.visible=false;ws3Group.visible=false;wsHole.visible=false;fade=null;blackout.material.opacity=0;});
 async function enterLight(){
   try{const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-    audio.init();renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(PERF.res||1);await renderer.xr.setSession(s);
+    audio.init();renderer.xr.setReferenceSpaceType('local-floor');let nat=1;try{nat=XRWebGLLayer.getNativeFramebufferScaleFactor(s)||1;}catch(e){}renderer.xr.setFramebufferScaleFactor(clamp(Math.max(PERF.res||1,nat),1,1.6));await renderer.xr.setSession(s); /* screen-only: native resolution for sharp text */
     window.__xrAR=true;camera.position.set(0,0,0);camera.rotation.set(0,0,0);LIGHT.resume=null;ltSetup();LIGHT.mode='ar';
     s.addEventListener('end',()=>{xrMode='vr';window.__xrAR=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='画面だけモードを開始できませんでした（'+e.message+'）';}}
@@ -2926,7 +2934,7 @@ function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   updateVRPointers();macTick(dt);
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
   const lt=(capT>0?captionText:'')+'|'+macStatusText();if(lt!==ltLast){ltLast=lt;ltLayout();ltStat.redraw();ltBtns.forEach(b=>b.redraw());}
-  ltBar.visible=!WORK.live;if(WORK.live&&capT>0&&captionText&&wsCapText!==captionText){wsCapText=captionText;wsCap.redraw();}wsCap.mesh.visible=capT>0&&WORK.live&&!!wsCapText;smTick();updateGreyHands(true);updateHands(dt,true);
+  ltBar.visible=!WORK.live;if(WORK.live&&capT>0&&captionText&&wsCapText!==captionText){wsCapText=captionText;wsCap.redraw();}wsCap.mesh.visible=capT>0&&WORK.live&&!!wsCapText;smTick();updateHands(dt,true);updateGreyHands(true);for(const H of HANDS){H.jm.visible=H.bm.visible=false;if(H.mesh)H.mesh.o.visible=false;}for(const g of grips)if(g.userData.hm)g.userData.hm.holder.visible=false; // passthrough: your own hands and controllers are seen as they are
   renderer.render(scene,camera);camLocalFix();}
 $('ltbtn').addEventListener('click',enterLight);
 $('seam').checked=WS_SAVE.seam!==false;$('seam').addEventListener('change',e=>{WS_SAVE.seam=e.target.checked;wsSaveNow();});
@@ -3615,21 +3623,21 @@ function wsMakeHandles(G){const handle=new THREE.Mesh(new THREE.PlaneGeometry(.1
 const _h1=wsMakeHandles(wsGroup),wsHandle=_h1.handle,wsCorners=_h1.corners;
 // the second screen (a second display, window or tab shared from the PC)
 const ws2Video=document.createElement('video');ws2Video.muted=true;ws2Video.playsInline=true;ws2Video.autoplay=true;ws2Video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(ws2Video);
-const ws2Tex=new THREE.VideoTexture(ws2Video);ws2Tex.minFilter=THREE.LinearFilter;ws2Tex.magFilter=THREE.LinearFilter;ws2Tex.generateMipmaps=false;ws2Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const ws2Tex=new THREE.VideoTexture(ws2Video);wsFrameOnly(ws2Tex,ws2Video);ws2Tex.minFilter=THREE.LinearFilter;ws2Tex.magFilter=THREE.LinearFilter;ws2Tex.generateMipmaps=false;ws2Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 wsGroup.userData.noFreeze=true; // the screens and pointer dots move whenever they are placed (the screen-only mode has no freeze sweep)
 for(const c of controllers)c.userData.dot.userData.noFreeze=true;
 const ws2Group=new THREE.Group();ws2Group.userData.noFreeze=true;ws2Group.visible=false;ws2Group.rotation.order='YXZ';scene.add(ws2Group);
-const ws2ScreenMat=new THREE.MeshBasicMaterial({map:ws2Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true});
+const ws2ScreenMat=wsRound(new THREE.MeshBasicMaterial({map:ws2Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true}));
 const ws2Screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),ws2ScreenMat);ws2Screen.renderOrder=21;ws2Group.add(ws2Screen);
-const ws2Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws2Bezel.renderOrder=20;ws2Bezel.position.z=-.002;ws2Group.add(ws2Bezel);
+const ws2Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws2Bezel.renderOrder=20;ws2Bezel.visible=false;ws2Bezel.position.z=-.002;ws2Group.add(ws2Bezel);
 const _h2=wsMakeHandles(ws2Group);let WS2_FREE=null;
 // the third screen (3画面: on the left)
 const ws3Video=document.createElement('video');ws3Video.muted=true;ws3Video.playsInline=true;ws3Video.autoplay=true;ws3Video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(ws3Video);
-const ws3Tex=new THREE.VideoTexture(ws3Video);ws3Tex.minFilter=THREE.LinearFilter;ws3Tex.magFilter=THREE.LinearFilter;ws3Tex.generateMipmaps=false;ws3Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const ws3Tex=new THREE.VideoTexture(ws3Video);wsFrameOnly(ws3Tex,ws3Video);ws3Tex.minFilter=THREE.LinearFilter;ws3Tex.magFilter=THREE.LinearFilter;ws3Tex.generateMipmaps=false;ws3Tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const ws3Group=new THREE.Group();ws3Group.userData.noFreeze=true;ws3Group.visible=false;ws3Group.rotation.order='YXZ';scene.add(ws3Group);
-const ws3ScreenMat=new THREE.MeshBasicMaterial({map:ws3Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true});
+const ws3ScreenMat=wsRound(new THREE.MeshBasicMaterial({map:ws3Tex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true}));
 const ws3Screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),ws3ScreenMat);ws3Screen.renderOrder=21;ws3Group.add(ws3Screen);
-const ws3Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws3Bezel.renderOrder=20;ws3Bezel.position.z=-.002;ws3Group.add(ws3Bezel);
+const ws3Bezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));ws3Bezel.renderOrder=20;ws3Bezel.visible=false;ws3Bezel.position.z=-.002;ws3Group.add(ws3Bezel);
 const _h3=wsMakeHandles(ws3Group);let WS3_FREE=null;
 const SCR=[{idx:0,g:wsGroup,scr:wsScreen,mat:wsScreenMat,bez:wsBezel,handle:wsHandle,corners:wsCorners,held:0,near:0},
            {idx:1,g:ws2Group,scr:ws2Screen,mat:ws2ScreenMat,bez:ws2Bezel,handle:_h2.handle,corners:_h2.corners,held:0,near:0},
@@ -3640,13 +3648,13 @@ function wsCall3(call){if(WORK.call3&&WORK.call3!==call)try{WORK.call3.close();}
   call.on('close',()=>{if(WORK.call3===call){WORK.live3=false;ws2Layout();}});}
 // ウルトラワイド: the main screen bends round you (a slice of a cylinder centred on your eyes)
 const WS_FLAT_GEO=wsScreen.geometry,WS_FLAT_BEZ=wsBezel.geometry;let wsCurveKey='';
-function wsCurveGeo(w,R){const g=new THREE.PlaneGeometry(1,1,64,1),p=g.attributes.position;
-  for(let i=0;i<p.count;i++){const ph=p.getX(i)*w/R;p.setX(i,R*Math.sin(ph)/w);p.setZ(i,R*(1-Math.cos(ph)));} // x is scaled by w afterwards, z is not
+function wsCurveGeo(w,R,g){g=g||new THREE.PlaneGeometry(1,1,96,1);const p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++){const ph=(uv.getX(i)-.5)*w/R;p.setX(i,R*Math.sin(ph)/w);p.setZ(i,R*(1-Math.cos(ph)));} // x is scaled by w afterwards, z is not
   p.needsUpdate=true;g.computeBoundingSphere();return g;}
 function wsApplyCurve(w){const S=SCR[0];
-  if(WORK.layout!=='ultra'){if(S.curveR){S.curveR=0;wsScreen.geometry.dispose();wsBezel.geometry.dispose();wsScreen.geometry=WS_FLAT_GEO;wsBezel.geometry=WS_FLAT_BEZ;wsCurveKey='';}return;}
+  if(WORK.layout!=='ultra'){if(S.curveR){S.curveR=0;wsScreen.geometry.dispose();wsScreen.geometry=WS_FLAT_GEO;wsCurveKey='';}return;}
   const c=camera.getWorldPosition(new V3()),R=clamp(Math.hypot(wsGroup.position.x-c.x,wsGroup.position.z-c.z),.7,3),key=w.toFixed(3)+'|'+R.toFixed(2);if(key===wsCurveKey)return;
-  if(S.curveR){wsScreen.geometry.dispose();wsBezel.geometry.dispose();}wsCurveKey=key;S.curveR=R;wsScreen.geometry=wsCurveGeo(w,R);wsBezel.geometry=wsCurveGeo(w+.03,R+.002);}
+  wsCurveKey=key;wsScreen.geometry=wsCurveGeo(w,R,S.curveR?wsScreen.geometry:null);S.curveR=R;}
 const wsMainW=()=>WORK.layout==='ultra'?(WS_SAVE.wU||1.9):Object.assign(WS_DEF(),WS_SAVE).w;
 const WSG={ray:null};window.__wsh=true;
 function wsHandleLayout(w,h,S){S=S||SCR[0];const R=S.curveR||0;S.handle.position.set(0,-h/2-.032,.002);
@@ -3654,7 +3662,7 @@ function wsHandleLayout(w,h,S){S=S||SCR[0];const R=S.curveR||0;S.handle.position
 function ws2Layout(){ws2LayoutOnly();ws3Layout();}
 function ws2LayoutOnly(){const on=WORK.on&&WORK.live2;ws2Group.visible=on;if(!on)return;
   const w2=WS_SAVE.w2||Object.assign(WS_DEF(),WS_SAVE).w,vw=ws2Video.videoWidth,vh=ws2Video.videoHeight,h2=w2*(vw&&vh?vh/vw:9/16);
-  ws2Screen.scale.set(w2,h2,1);ws2Bezel.scale.set(w2+.03,h2+.03,1);wsHandleLayout(w2,h2,SCR[1]);
+  ws2Screen.scale.set(w2,h2,1);ws2Bezel.scale.set(w2+.03,h2+.03,1);wsRS(SCR[1],w2,h2);wsHandleLayout(w2,h2,SCR[1]);
   if(WS2_FREE){ws2Group.position.copy(WS2_FREE.pos);ws2Group.rotation.copy(WS2_FREE.rot);return;}
   // beside the main screen, turned in a little towards you
   wsGroup.updateMatrixWorld(true);const w=wsScreen.scale.x,a=WORK.layout==='triple'?.42:.35,c=new V3(w/2+.05+(w2/2)*Math.cos(a),0,(w2/2)*Math.sin(a));
@@ -3662,7 +3670,7 @@ function ws2LayoutOnly(){const on=WORK.on&&WORK.live2;ws2Group.visible=on;if(!on
 ws2Video.addEventListener('resize',ws2Layout);ws2Video.addEventListener('loadedmetadata',ws2Layout);
 function ws3Layout(){const on=WORK.on&&WORK.live3;ws3Group.visible=on;if(!on)return; // mirror image of the second screen: on the left, turned in
   const w3=WS_SAVE.w3||Object.assign(WS_DEF(),WS_SAVE).w,vw=ws3Video.videoWidth,vh=ws3Video.videoHeight,h3=w3*(vw&&vh?vh/vw:9/16);
-  ws3Screen.scale.set(w3,h3,1);ws3Bezel.scale.set(w3+.03,h3+.03,1);wsHandleLayout(w3,h3,SCR[2]);
+  ws3Screen.scale.set(w3,h3,1);ws3Bezel.scale.set(w3+.03,h3+.03,1);wsRS(SCR[2],w3,h3);wsHandleLayout(w3,h3,SCR[2]);
   if(WS3_FREE){ws3Group.position.copy(WS3_FREE.pos);ws3Group.rotation.copy(WS3_FREE.rot);return;}
   wsGroup.updateMatrixWorld(true);const w=wsScreen.scale.x,a=WORK.layout==='triple'?.42:.35,c=new V3(-(w/2+.05+(w3/2)*Math.cos(a)),0,(w3/2)*Math.sin(a));
   ws3Group.position.copy(wsGroup.localToWorld(c));ws3Group.quaternion.copy(wsGroup.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),a));}

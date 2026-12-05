@@ -126,7 +126,7 @@
     }
     if (my !== sharing) { got.forEach(s => s.getTracks().forEach(t => t.stop())); window.api.vdisplaysStop(); return; }
     streams = got;
-    const rate = mode === 'ultra' ? 16e6 : mode === 'triple' ? 7e6 : 10e6;
+    const rate = mode === 'ultra' ? 32e6 : mode === 'triple' ? 14e6 : mode === 'dual' ? 18e6 : 20e6;
     streams.forEach((s, i) => {
       const call = pres.call(conn.peer, s, { metadata: { slot: i, layout: mode, n: streams.length } });
       calls.push(call);
