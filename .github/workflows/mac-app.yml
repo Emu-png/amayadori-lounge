@@ -59,6 +59,19 @@ jobs:
           codesign --verify --deep --strict "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" AmayadoriShare-mac.zip
           ls -la AmayadoriShare-mac.zip
+      - name: Start the zipped app exactly as downloaded (unzip, open)
+        working-directory: mac-app
+        run: |
+          mkdir -p dl && ditto -x -k AmayadoriShare-mac.zip dl
+          APP="$(ls -d dl/*.app | head -1)"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          AMAYADORI_SMOKE=1 "$APP/Contents/MacOS/Amayadori Share" 2>&1 | tee smoke2.txt || true
+          grep -q '"peer":"function"' smoke2.txt
+          open -n "$APP"; sleep 12
+          pgrep -fl "Amayadori Share" || (echo "not running after open"; cat ~/Library/Logs/"Amayadori Share"/main.log; exit 1)
+          cat ~/Library/Logs/"Amayadori Share"/main.log
+          grep -q 'page loaded' ~/Library/Logs/"Amayadori Share"/main.log
+          pkill -f "Amayadori Share" || true
       - uses: actions/upload-artifact@v4
         with:
           name: AmayadoriShare-mac
