@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05d</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05e</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -180,7 +180,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     </div>
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05d</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05e</div>
   </div>
 </section>
 
@@ -2500,7 +2500,7 @@ const controllers=[0,1].map(i=>{
 });
 function visDeep(m){for(let o=m;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}return false;} // a button counts only if every group above it is shown too
 function updateVRPointers(){
-  ptPanel.visible=WORK.on&&wsHole.visible&&!WORK.calib;
+  ptPanel.visible=WORK.on&&wsHole.visible&&!WORK.calib&&SM.open; // desk-window sliders only while the menu is open
   const vis=hoverables.filter(visDeep);const used=new Set();
   for(const c of controllers){
     tmpM.identity().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
@@ -2590,7 +2590,7 @@ const WS_ANCHOR={p:new V3(0,1.3,0),yaw:0,set:false};let WS_FREE=null;
 const wsScreenMat=new THREE.MeshBasicMaterial({map:wsPhTex,toneMapped:false,fog:false,depthTest:false,depthWrite:false,transparent:true}); // transparent list so it draws after the shop's glass
 const wsScreen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wsScreenMat);wsScreen.renderOrder=21;wsGroup.add(wsScreen);
 const wsBezel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x07050c,fog:false,depthTest:false,depthWrite:false,transparent:true}));wsBezel.renderOrder=20;wsBezel.position.z=-.002;wsGroup.add(wsBezel);
-const wsBar=new THREE.Group();wsGroup.add(wsBar);
+const wsBar=new THREE.Group();wsBar.visible=false;wsGroup.add(wsBar); // (the old button row: its actions are in the screen's menu now)
 // sliders (VR): point and pull the trigger on the bar, or hold the trigger and slide
 function makeSlider(label,get,set,lo,hi,fmt){const X0=.44;const btn=makeButton(.42,.05,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#39ff9e');glassText(g,label,H*.45,H*.5,H*.34,600,'#ffffff');
     const x0=W*X0,x1=W-H*1.35,y=H/2,v=clamp((get()-lo)/(hi-lo),0,1);g.lineCap='round';g.lineWidth=H*.12;g.strokeStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();
@@ -2635,7 +2635,7 @@ function wsLayout(){const D=Object.assign(WS_DEF(),WS_SAVE);const xr=renderer.xr
   wsGroup.rotation.set(Math.atan2(D.y,D.d),WS_ANCHOR.yaw,0);} // squarely facing the eye: no keystone
   wsScreen.scale.set(w,h,1);wsBezel.scale.set(w+.03,h+.03,1);if(window.__wsh)wsApplyCurve(w);
   const vis=wsBtns.filter(b=>(!b.ar||xrMode==='ar'||!!window.__xrPT)&&(!b.show||b.show()));const gap=.112;vis.forEach((b,i)=>{b.mesh.position.set((i-(vis.length-1)/2)*gap,-h/2-.085,0);});if(window.__wsh)wsHandleLayout(w,h);wsBtns.forEach(b=>b.mesh.visible=vis.includes(b));
-  wsCap.mesh.position.set(0,h/2+.06,0);if(window.__wsh)ws2Layout();
+  wsCap.mesh.position.set(0,h/2+.115,0);if(window.__scrPill)window.__scrPill.mesh.position.set(0,h/2+.04,.003);if(window.__wsh)ws2Layout();
   const hk=WS_SAVE.holeK||1;wsHole.position.set(D.hx,D.hy-.14,D.hz);wsHole.rotation.set(0,D.hyaw,0);wsHole.scale.set(D.hw*hk,1,D.hd*hk);wsHoleMat.uniforms.uSize.value.set(D.hw*hk,D.hd*hk);
   wsHoleMat.uniforms.uStrength.value=WS_SAVE.holeA==null?1:WS_SAVE.holeA;ptPanel.position.set(0,-h/2-.2,.005);}
 function wsAnchorNow(){WS_FREE=null;if(window.__wsh){WS2_FREE=null;WS3_FREE=null;}rig.updateMatrixWorld(true);const cp=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -2770,7 +2770,7 @@ macBtn.mesh.visible=false;macBtn.mesh.userData.noFreeze=true;scene.add(macBtn.me
 MAC_MODES.forEach(([m,l])=>{const b=makeButton(.105,.042,macModeDraw(m,l),()=>macSetMode(m));b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);macModeBtns.push(b);});
 {const b=makeButton(.105,.042,wsSmallDraw('切断','#ff7ab6'),()=>macStop());b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);}
 {const b=makeButton(.13,.042,wsSmallDraw('パススルーへ','#7ae0ff'),()=>toPassthrough());b.show=()=>xrIsAR()&&!LIGHT.on;wsBar.add(b.mesh);wsBtns.push(b);}
-let macBarLive=null;function macRedraw(){macBtn.redraw();ltRedraw();const k=MAC.ready&&WORK.live;if(k!==macBarLive){macBarLive=k;wsLayout();}}
+let macBarLive=null;function macRedraw(){macBtn.redraw();ltRedraw();if(window.__scrPill)window.__scrPill.redraw();const k=MAC.ready&&WORK.live;if(k!==macBarLive){macBarLive=k;wsLayout();}}
 function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
   let show=false;const xr=renderer.xr.isPresenting;
   if(xr&&MAC.ready&&!WORK.live&&!WORK.calib&&(LIGHT.on||active)){macTarget(_mk);const c=camera.getWorldPosition(_mc);_mf.set(0,0,-1).applyQuaternion(camera.getWorldQuaternion(_mq));
@@ -2779,19 +2779,19 @@ function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
   if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
 /* ---------- 画面だけモード: the real room (passthrough) with only the Mac screen(s) floating; nothing of the lounge is drawn or updated ---------- */
 const ltBar=new THREE.Group();ltBar.visible=false;ltBar.userData.noFreeze=true;scene.add(ltBar);
-const ltStat=makeButton(.62,.064,(g,W,H)=>{glass(g,W,H,H*.3,false,'#7ae0ff');let t=capT>0&&captionText?captionText:macStatusText();g.font=`500 ${H*.28}px ${JPFONT}`;
-  const lines=[];let line='';for(const ch of t){if(g.measureText(line+ch).width>W-H*.7){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
-  lines.slice(0,2).forEach((l,i,a)=>glassText(g,l,H*.35,a.length===1?H/2:H*(.3+i*.4),H*.28,500,'#eef6ff'));},null);
-ltStat.mesh.position.set(0,.075,0);ltBar.add(ltStat.mesh);
-MAC_MODES.forEach(([m,l],i)=>{const b=makeButton(.14,.044,macModeDraw(m,l),()=>macSetMode(m));b.mesh.position.set((i-1.5)*.15,.15,0);ltBar.add(b.mesh);macModeBtns.push(b);});
+const ltStat=makeButton(.5,.058,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,'⋯',W-H*.55,H/2,H*.4,700,'#ffffff','center');let t=capT>0&&captionText?captionText:macStatusText();g.font=`500 ${H*.28}px ${JPFONT}`;
+  const lines=[];let line='';for(const ch of t){if(g.measureText(line+ch).width>W-H*1.5){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
+  lines.slice(0,2).forEach((l,i,a)=>glassText(g,l,H*.45,a.length===1?H/2:H*(.3+i*.4),H*.28,500,'#eef6ff'));},()=>smToggle(ltStat.mesh,1));
+ltStat.mesh.position.set(0,0,0);ltBar.add(ltStat.mesh);
+MAC_MODES.forEach(([m,l],i)=>{const b=makeButton(.14,.044,macModeDraw(m,l),()=>macSetMode(m));b.mesh.position.set((i-1.5)*.15,.15,0);macModeBtns.push(b);});
 // 背景: the real room / the café / the sky bar — the screens come along
 const BG_LIST=[['pt','パススルー（部屋）','#7ae0ff',()=>{}],['cafe','カフェ「雨音」','#ffc27a',()=>toLounge('cafe')],['bar','バー「宵闇」','#ff7ab6',()=>toLounge('bar')]];
-BG_LIST.forEach(([k,l,a,f],i)=>{const b=makeButton(.19,.046,(g,W,H,hov)=>{const on=k==='pt';glass(g,W,H,H/2,hov||on,on?a:'#98a0bd');glassText(g,'背景：'+l,W/2,H/2,H*.34,on?700:500,'#ffffff','center');},f);b.mesh.position.set((i-1)*.2,.225,0);ltBar.add(b.mesh);});
+BG_LIST.forEach(([k,l,a,f],i)=>{const b=makeButton(.19,.046,(g,W,H,hov)=>{const on=k==='pt';glass(g,W,H,H/2,hov||on,on?a:'#98a0bd');glassText(g,'背景：'+l,W/2,H/2,H*.34,on?700:500,'#ffffff','center');},f);b.mesh.position.set((i-1)*.2,.225,0);});
 const LT_BTNS=[[()=>macPaired()?'ペアリングし直す':'Mac とペアリング','#7ae0ff',()=>macPair(),()=>!WORK.live],
   ['Mac の位置を合わせる','#ffc27a',()=>{WORK.calib=true;caption('（右手のコントローラーを Mac のキーボードの中央に置き、手前に向けたままトリガーを引いてください）',10);},()=>!WORK.live],
   ['切断','#ff7ab6',()=>macStop(),()=>WORK.live],
   ['終了','#98a0bd',()=>{const s=renderer.xr.getSession();if(s)s.end();},()=>true]];
-const ltBtns=LT_BTNS.map(([l,a,f,show])=>{const b=makeButton(.2,.048,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,a);glassText(g,typeof l==='function'?l():l,W/2,H/2,H*.36,600,'#ffffff','center');},f);b.show=show;ltBar.add(b.mesh);return b;});
+const ltBtns=LT_BTNS.map(([l,a,f,show])=>{const b=makeButton(.2,.048,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,a);glassText(g,typeof l==='function'?l():l,W/2,H/2,H*.36,600,'#ffffff','center');},f);b.show=show;return b;});
 function ltLayout(){const vis=ltBtns.filter(b=>b.show());ltBtns.forEach(b=>b.mesh.visible=vis.includes(b));vis.forEach((b,i)=>b.mesh.position.set((i-(vis.length-1)/2)*.21,0,0));}
 let ltLast='';function ltRedraw(){if(!LIGHT.on)return;ltLayout();ltBtns.forEach(b=>b.redraw());ltStat.redraw();ltLast='';}
 function ltPlace(){camLocalFix();const c=camera.getWorldPosition(new V3()),f=new V3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));f.y=0;
@@ -2888,6 +2888,37 @@ async function enterLight(){
     window.__xrAR=true;camera.position.set(0,0,0);camera.rotation.set(0,0,0);LIGHT.resume=null;ltSetup();LIGHT.mode='ar';
     s.addEventListener('end',()=>{xrMode='vr';window.__xrAR=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='画面だけモードを開始できませんでした（'+e.message+'）';}}
+/* ---------- the screen's menu (like Vision Pro): a small name tag above the screen opens it; nothing else sits on the screen ---------- */
+const SM={open:false,anchor:null,dir:-1,h:.1};
+const smGroup=new THREE.Group();smGroup.visible=false;smGroup.userData.noFreeze=true;scene.add(smGroup);
+const smCv=document.createElement('canvas'),smTex=new THREE.CanvasTexture(smCv);const smBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:smTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));smBg.renderOrder=29;smBg.position.z=-.002;smGroup.add(smBg);
+const smItem=(label,fn,sel,show,accent)=>{const b=makeButton(.12,.04,(g,W,H,hov)=>{const on=!!(sel&&sel());glass(g,W,H,H/2,hov||on,on?'#7ae0ff':(accent||'#98a0bd'));glassText(g,typeof label==='function'?label():label,W/2,H/2,H*.38,on?700:500,'#ffffff','center');},()=>{smClose();fn();});b.show=show||(()=>true);smGroup.add(b.mesh);return b;};
+const smTitle=t=>{const b=makeButton(.09,.04,(g,W,H)=>{g.clearRect(0,0,W,H);glassText(g,t,W-4,H/2,H*.34,500,'rgba(220,230,255,.65)','right');},null);smGroup.add(b.mesh);return b;};
+const SM_ROWS=[
+  {title:smTitle('映し方'),show:()=>MAC.ready,items:MAC_MODES.map(([m,l])=>smItem(l,()=>macSetMode(m),()=>macMode()===m))},
+  {title:smTitle('背景'),show:()=>xrIsAR(),items:[smItem('パススルー',()=>{if(!LIGHT.on)toPassthrough();},()=>LIGHT.on),
+    smItem('カフェ',()=>{if(LIGHT.on)toLounge('cafe');else if(space!=='cafe')goSpace('cafe');},()=>!LIGHT.on&&space==='cafe'),
+    smItem('バー',()=>{if(LIGHT.on)toLounge('bar');else if(space!=='bar')goSpace('bar');},()=>!LIGHT.on&&space==='bar')]},
+  {title:smTitle(''),show:()=>true,items:[smItem('正面へ',()=>centerAll(),null,()=>renderer.xr.isPresenting),
+    smItem('切断',()=>macStop(),null,()=>WORK.live,'#ff7ab6'),
+    smItem('Mac の位置',()=>{WORK.calib=true;caption('（右手のコントローラーを Mac のキーボードの中央に置き、手前に向けたままトリガーを引いてください）',10);},null,()=>LIGHT.on||xrMode==='ar'),
+    smItem(()=>macPaired()?'再ペアリング':'ペアリング',()=>macPair(),null,()=>!WORK.live),
+    smItem('終了',()=>{const s=renderer.xr.getSession();if(s)s.end();},null,()=>LIGHT.on)]}];
+function smLayout(){const rows=SM_ROWS.filter(r=>r.show()),RH=.05,W0=.1,IW=.125;let maxN=0;
+  for(const r of SM_ROWS){const on=rows.includes(r);r.title.mesh.visible=on;for(const b of r.items)b.mesh.visible=on&&b.show();}
+  rows.forEach((r,i)=>{const its=r.items.filter(b=>b.show());maxN=Math.max(maxN,its.length);const y=((rows.length-1)/2-i)*RH;r.title.mesh.position.set(0,y,0);its.forEach(b=>{b.mesh.position.set(0,y,0);b.redraw();});r._its=its;});
+  const W=W0+maxN*IW+.02;rows.forEach(r=>{r.title.mesh.position.x=-W/2+.01+W0/2;r._its.forEach((b,j)=>b.mesh.position.x=-W/2+.01+W0+IW*(j+.5));});
+  SM.h=rows.length*RH+.02;smBg.scale.set(W,SM.h,1);
+  const cw=Math.round(W*1400),ch=Math.round(SM.h*1400);if(smCv.width!==cw||smCv.height!==ch){smCv.width=cw;smCv.height=ch;const g=smCv.getContext('2d');rrPath(g,2,2,cw-4,ch-4,ch*.28>40?40:ch*.28);g.fillStyle='rgba(16,13,26,.86)';g.fill();g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=2;g.stroke();smTex.needsUpdate=true;}}
+function smOpen(anchor,dir){SM.open=true;SM.anchor=anchor;SM.dir=dir||-1;smLayout();smGroup.visible=true;smTick();}
+function smClose(){SM.open=false;SM.anchor=null;smGroup.visible=false;}
+function smToggle(anchor,dir){if(SM.open&&SM.anchor===anchor)smClose();else smOpen(anchor,dir);}
+const _smP=new V3();
+function smTick(){if(!SM.open)return;const a=SM.anchor;if(!a||!visDeep(a)){smClose();return;}a.updateMatrixWorld(true); // follows its tag: below the screen's tag (over the screen), above the room's status pill
+  const ah=a.geometry.parameters.height;_smP.set(0,SM.dir*(ah/2+.012+SM.h/2),.03);smGroup.position.copy(a.localToWorld(_smP));a.getWorldQuaternion(smGroup.quaternion);}
+const scrPill=makeButton(.24,.042,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffffff');const n=WORK.live&&MAC.ready&&MAC.name?MAC.name:'パソコンの画面';
+  let t=n;g.font=`600 ${H*.4}px ${JPFONT}`;while(g.measureText(t+'…  ›').width>W-H*.8&&t.length>2)t=t.slice(0,-1);glassText(g,(t===n?t:t+'…')+'  ›',W/2,H/2,H*.4,600,'#ffffff','center');},()=>smToggle(scrPill.mesh,-1));
+wsGroup.add(scrPill.mesh);window.__scrPill=scrPill;if(window.__wsh)wsLayout();
 function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   if(fade){blackout.material.color.setHex(0);fade.t+=dt;if(fade.phase==='out'){blackout.material.opacity=Math.min(1,fade.t/.45);if(fade.t>=.45){const cb=fade.cb;fade={t:0,phase:'in'};cb&&cb();}}
     else{blackout.material.opacity=Math.max(0,1-fade.t/.7);if(fade.t>=.7)fade=null;}}
@@ -2895,7 +2926,7 @@ function ltTick(dt){camLocalFix();if(!LIGHT.placed)ltPlace();
   updateVRPointers();macTick(dt);
   if(capT>0){capT-=dt;if(capT<=0)$('caption').classList.remove('show');}
   const lt=(capT>0?captionText:'')+'|'+macStatusText();if(lt!==ltLast){ltLast=lt;ltLayout();ltStat.redraw();ltBtns.forEach(b=>b.redraw());}
-  wsCap.mesh.visible=false;updateGreyHands(true);updateHands(dt,true);
+  ltBar.visible=!WORK.live;if(WORK.live&&capT>0&&captionText&&wsCapText!==captionText){wsCapText=captionText;wsCap.redraw();}wsCap.mesh.visible=capT>0&&WORK.live&&!!wsCapText;smTick();updateGreyHands(true);updateHands(dt,true);
   renderer.render(scene,camera);camLocalFix();}
 $('ltbtn').addEventListener('click',enterLight);
 $('seam').checked=WS_SAVE.seam!==false;$('seam').addEventListener('change',e=>{WS_SAVE.seam=e.target.checked;wsSaveNow();});
@@ -3022,7 +3053,7 @@ function tick(){
   if(thunderFlash>0){scene.fog.color.setRGB(.08+thunderFlash*.5,.04+thunderFlash*.5,.14+thunderFlash*.6);scene.background.copy(scene.fog.color);}else{scene.fog.color.copy(DAY.sky);scene.background.copy(DAY.sky);}
   if(active){
     if(!xr){rig.rotation.y=SPACES[space].seats[seatIdx].yaw+yaw;camera.rotation.set(pitch,0,0);}
-    else{updateVRPointers();macTick(dt);}
+    else{updateVRPointers();macTick(dt);smTick();}
     if(seatIdx===SPACES[space].spawn&&!breathOn){loveTime+=dt;if(loveTime>90){loveTime=0;addLove(1);}}
     girlsTalkT-=dt;if(girlsTalkT<=0&&!WORK.on){girlsTalkT=startGirlsTalk()?rand(80,140):rand(10,20);}
     idleT-=dt;updateWork(dt);if(idleT<=0){idleT=rand(55,95)*(loveStageOf(FOCUS)<=1?2:1);if(!breathOn&&!choiceQ&&!WORK.on){const pc=presentChars();setFocus(pc.length?pick(pc):'yui');if(loveStage()>=2&&Math.random()<.3&&askQuestion()){}else{const pool=lovePool(TX().LOVE_IDLE,loveStage()).concat(memoryLines(),timeBand()==='late'||timeBand()==='dawn'?LATE_IDLE:[]);caption(staffName()+'「'+pick(pool)+'」');}}}
@@ -3655,11 +3686,16 @@ function wsRayEnd(src){if(WSG.ray&&WSG.ray.src===src){const S=WSG.ray.S;WSG.ray=
 function wsRayUpdate(){const R=WSG.ray;if(!R)return;const r=wsRayFrom(R.src,_wr),G=R.S.g;
   if(R.kind==='move'){G.position.copy(r.ray.origin).addScaledVector(r.ray.direction,R.dist).add(R.off);wsFaceEye(R.S);wsFreeze(R.S);}
   else{const n=new V3(0,0,1).applyQuaternion(G.quaternion),pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,G.position),pt=new V3();if(r.ray.intersectPlane(pl,pt)){const l=G.worldToLocal(pt);wsSetWidth(R.S,R.w0*Math.abs(l.x)/R.lx0);}}}
+const _hvN=new V3(),_hvQ=new THREE.Quaternion(),_hvP=new THREE.Plane(),_hvO=new V3(),_hvM=new THREE.Matrix4(),_hvR=new THREE.Ray(),_hvX=new V3();
 function wsHandleHover(){ // the bar grows / corners appear when a hand or pointer comes close
   for(const S of SCR){let near=false,cnr=false;if(WORK.on&&S.g.visible){for(const H of HANDS){if(!H.live)continue;const p=pinchPoint(H);if(!p)continue;const t=wsHitS(S,p);if(t==='bar')near=true;if(t&&t.startsWith('corner'))cnr=true;}
-      if((WSG.ray&&WSG.ray.S===S)||HANDS.some(H=>H.grab&&H.grab.S===S))near=true;}
-    S.near+=((near?1:0)-S.near)*.25;S.handle.material.opacity=.55+.4*S.near;S.handle.scale.set(1+.3*S.near,1+.25*S.near,1);
-    const cw=cnr||HANDS.some(H=>H.grab&&H.grab.S===S&&H.grab.type==='resize')||(WSG.ray&&WSG.ray.S===S&&WSG.ray.kind==='resize')?.95:(WORK.on?.35:0);for(const c of S.corners)c.material.opacity+=(cw-c.material.opacity)*.25;}}
+      if((WSG.ray&&WSG.ray.S===S)||HANDS.some(H=>H.grab&&H.grab.S===S))near=true;
+      if(renderer.xr.isPresenting){S.g.updateMatrixWorld(true);_hvN.set(0,0,1).applyQuaternion(S.g.getWorldQuaternion(_hvQ));_hvP.setFromNormalAndCoplanarPoint(_hvN,S.g.getWorldPosition(_hvO)); // controller pointers near a corner / the bar
+        for(const c of controllers){if(!c.visible||c.userData.isHand)continue;_hvM.identity().extractRotation(c.matrixWorld);_hvR.origin.setFromMatrixPosition(c.matrixWorld);_hvR.direction.set(0,0,-1).applyMatrix4(_hvM);
+          if(!_hvR.intersectPlane(_hvP,_hvX))continue;const l=S.g.worldToLocal(_hvX);
+          for(const k of S.corners)if(Math.hypot(l.x-k.position.x,l.y-k.position.y)<.1)cnr=true;if(Math.abs(l.x-S.handle.position.x)<.12&&Math.abs(l.y-S.handle.position.y)<.05)near=true;}}}
+    S.near+=((near?1:0)-S.near)*.25;S.handle.material.opacity=.35+.6*S.near;S.handle.scale.set(1+.3*S.near,1+.25*S.near,1);
+    const cw=cnr||HANDS.some(H=>H.grab&&H.grab.S===S&&H.grab.type==='resize')||(WSG.ray&&WSG.ray.S===S&&WSG.ray.kind==='resize')?.95:0;for(const c of S.corners)c.material.opacity+=(cw-c.material.opacity)*.25;}}
 
 /* ---------- voice chat with the girls: push-to-talk -> speech recognition -> LLM (OpenAI-compatible API, e.g. kitani) -> spoken reply ---------- */
 const AI_KEY='amayadori.ai';
