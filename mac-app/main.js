@@ -2,6 +2,7 @@
 // this side owns the menu-bar icon, the one-time "許可しますか？" dialog and the list of screens.
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, dialog, desktopCapturer, screen, systemPreferences, shell, powerSaveBlocker } = require('electron');
 const os = require('os');
+const { spawn } = require('child_process');
 const path = require('path');
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -72,8 +73,34 @@ ipcMain.handle('sources', async () => {
   try { list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); } catch (e) { list = []; }
   const primary = String(screen.getPrimaryDisplay().id);
   list.sort((a, b) => (b.display_id === primary) - (a.display_id === primary));
-  return list.map(s => ({ id: s.id, display: s.display_id, name: s.name }));
+  return list.map(s => ({ id: s.id, display: String(s.display_id), name: s.name }));
 });
+
+// virtual screens (ultrawide / 2 / 3 screens): a small helper keeps them alive while it runs
+let vd = null;
+function vdStop() {
+  const c = vd; vd = null;
+  if (!c) return;
+  try { c.stdin.end(); } catch (e) { }
+  setTimeout(() => { try { c.kill('SIGTERM'); } catch (e) { } }, 800);
+}
+ipcMain.handle('vdisplays', (_e, sizes) => new Promise(res => {
+  vdStop();
+  const bin = app.isPackaged ? path.join(process.resourcesPath, 'vdisplay') : path.join(__dirname, 'bin', 'vdisplay');
+  let c;
+  try { c = spawn(bin, sizes.map(s => s[0] + 'x' + s[1]), { stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { res({ error: 'spawn' }); return; }
+  vd = c; let out = '', done = false;
+  const fin = v => { if (done) return; done = true; res(v); };
+  c.on('error', () => { if (vd === c) vd = null; fin({ error: 'spawn' }); });
+  c.on('exit', () => { if (vd === c) vd = null; fin({ error: 'exit' }); });
+  c.stdout.on('data', d => {
+    out += d; const i = out.indexOf('\n'); if (i < 0) return;
+    try { const j = JSON.parse(out.slice(0, i)); fin(j.ids ? { ids: j.ids.map(String) } : { error: j.error || 'helper' }); } catch (e) { fin({ error: 'parse' }); }
+  });
+  setTimeout(() => fin({ error: 'timeout' }), 10000);
+}));
+ipcMain.handle('vdisplays-stop', () => { vdStop(); return true; });
+app.on('before-quit', vdStop);
 
 let asking = null;
 ipcMain.handle('ask-pair', async (_e, name) => {

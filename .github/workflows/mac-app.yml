@@ -21,6 +21,21 @@ jobs:
       - name: Install
         working-directory: mac-app
         run: npm install --no-audit --no-fund
+      - name: Build the virtual-screen helper
+        working-directory: mac-app
+        run: |
+          npm run helper
+          file bin/vdisplay
+      - name: Try the helper (virtual screens on this runner)
+        working-directory: mac-app
+        continue-on-error: true
+        run: |
+          (sleep 6) | ./bin/vdisplay 1920x1080 1920x1080 1920x1080 > vd.txt &
+          sleep 4
+          cat vd.txt
+          system_profiler SPDisplaysDataType | grep -iE "amayadori|resolution" || true
+          wait
+          echo "after exit:"; system_profiler SPDisplaysDataType | grep -ic amayadori || true
       - name: Build (Apple silicon + Intel)
         working-directory: mac-app
         env:
@@ -32,12 +47,14 @@ jobs:
           APP="$(ls -d dist/mac-universal/*.app | head -1)"
           npx --yes @electron/asar list "$APP/Contents/Resources/app.asar" | tee files.txt
           grep -q '/renderer.js' files.txt && grep -q 'peerjs.min.js' files.txt && grep -q '/preload.js' files.txt
+          test -x "$APP/Contents/Resources/vdisplay"
           AMAYADORI_SMOKE=1 "$APP/Contents/MacOS/Amayadori Share" 2>&1 | tee smoke.txt || true
           grep -q '"peer":"function"' smoke.txt
       - name: Sign for this Mac only (ad hoc) and zip
         working-directory: mac-app
         run: |
           APP="$(ls -d dist/mac-universal/*.app | head -1)"
+          codesign --force --sign - "$APP/Contents/Resources/vdisplay"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" AmayadoriShare-mac.zip

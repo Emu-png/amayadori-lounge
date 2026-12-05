@@ -7,7 +7,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --mac dir --universal --publish never"
+    "dist": "electron-builder --mac dir --universal --publish never",
+    "helper": "mkdir -p bin && clang -fobjc-arc -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -framework Foundation -framework CoreGraphics -o bin/vdisplay vdisplay.m"
   },
   "dependencies": {
     "peerjs": "1.5.4"
@@ -19,7 +20,14 @@
   "build": {
     "appId": "app.amayadori.share",
     "productName": "Amayadori Share",
-    "files": ["main.js", "preload.js", "renderer.html", "renderer.js", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.html",
+      "renderer.js",
+      "node_modules/peerjs/dist/peerjs.min.js",
+      "package.json"
+    ],
     "mac": {
       "target": "dir",
       "category": "public.app-category.productivity",
@@ -27,6 +35,12 @@
       "extendInfo": {
         "LSUIElement": true
       }
-    }
+    },
+    "extraResources": [
+      {
+        "from": "bin/vdisplay",
+        "to": "vdisplay"
+      }
+    ]
   }
 }

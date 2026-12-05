@@ -23,7 +23,7 @@
   function report() {
     let text;
     if (st.perm === 'denied') text = '画面収録の許可が必要です（システム設定）';
-    else if (st.sharing) text = '共有中：' + (st.to || 'Quest') + ' に画面を送っています';
+    else if (st.sharing) text = '共有中（' + (st.layout || 'そのまま') + '）：' + (st.to || 'Quest') + ' に画面を送っています';
     else if (st.server === 'open') text = '待機中：Quest で Mac の方を見て「Connect」を押してください';
     else if (st.server === 'down') text = '中継サーバーにつながりません。つなぎ直しています…';
     else text = '準備中…';
@@ -53,7 +53,7 @@
           return;
         }
         if (!ok) return;
-        if (d.connect) startShare(conn);
+        if (d.connect) startShare(conn, String(d.mode || 'mirror'));
         else if (d.stop) stopShare();
         else if (d.ping) conn.send({ pong: true });
       });
@@ -70,55 +70,79 @@
   }
 
   /* ---------- sharing ---------- */
-  const boost = pc => {
+  const boost = (pc, rate) => {
     try {
       for (const s of pc.getSenders()) {
         if (!s.track || s.track.kind !== 'video') continue;
         const q = s.getParameters(); q.encodings = q.encodings && q.encodings.length ? q.encodings : [{}];
-        q.encodings[0].maxBitrate = 10e6; q.degradationPreference = 'maintain-resolution'; s.setParameters(q).catch(() => { });
+        q.encodings[0].maxBitrate = rate || 10e6; q.degradationPreference = 'maintain-resolution'; s.setParameters(q).catch(() => { });
       }
     } catch (e) { }
   };
-  async function capture(src) {
+  // 'mirror': the Mac's own screens. The others make virtual screens first (see vdisplay.m), like Vision Pro.
+  const LAYOUTS = { ultra: [[5120, 1440]], dual: [[1920, 1080], [1920, 1080]], triple: [[1920, 1080], [1920, 1080], [1920, 1080]] };
+  const LNAME = { mirror: 'そのまま', ultra: 'ウルトラワイド', dual: '2画面', triple: '3画面' };
+  async function capture(src, w, h) {
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: src.id, maxWidth: 2560, maxHeight: 1600, maxFrameRate: 30 } }
+      video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: src.id, maxWidth: Math.max(2560, w || 0), maxHeight: Math.max(1600, h || 0), maxFrameRate: 30 } }
     });
     const tr = s.getVideoTracks()[0]; try { tr.contentHint = 'text'; } catch (e) { }
     return s;
   }
   let sharing = 0; // bumps on every start/stop so a slow start can tell it was cancelled
-  async function startShare(conn) {
+  let layout = 'mirror';
+  async function startShare(conn, mode) {
     const my = ++sharing;
     stopStreams();
+    if (!LAYOUTS[mode]) mode = 'mirror';
     shareConn = conn; st.to = conn.label2 || 'Quest';
     let list = [];
     try { list = await window.api.sources(); } catch (e) { list = []; }
     if (my !== sharing) return;
     if (!list.length) { st.perm = 'denied'; report(); try { conn.send({ fail: 'perm' }); } catch (e) { } return; }
     st.perm = 'granted';
-    list = list.slice(0, two ? 2 : 1);
-    const got = [];
-    for (const src of list) {
-      try { got.push(await capture(src)); } catch (e) { if (!got.length) { report(); try { conn.send({ fail: 'capture', msg: String(e && e.message || e) }); } catch (x) { } return; } }
+    let picks = list.slice(0, two ? 2 : 1).map(s => ({ src: s, w: 0, h: 0 }));
+    if (mode !== 'mirror') {
+      const sizes = LAYOUTS[mode];
+      const r = await window.api.vdisplays(sizes).catch(() => ({ error: 'ipc' }));
+      if (my !== sharing) { window.api.vdisplaysStop(); return; }
+      let ok = false;
+      if (r && r.ids) {
+        for (let t = 0; t < 40 && !ok; t++) { // wait until the new screens can be captured
+          list = await window.api.sources().catch(() => []);
+          ok = r.ids.every(id => list.some(s => s.display === id));
+          if (!ok) await new Promise(z => setTimeout(z, 250));
+        }
+      }
+      if (my !== sharing) { window.api.vdisplaysStop(); return; }
+      if (ok) picks = r.ids.map((id, i) => ({ src: list.find(s => s.display === id), w: sizes[i][0], h: sizes[i][1] }));
+      else { window.api.vdisplaysStop(); try { conn.send({ fail: 'vdisplay', msg: (r && r.error) || 'sources' }); } catch (e) { } mode = 'mirror'; }
     }
-    if (my !== sharing) { got.forEach(s => s.getTracks().forEach(t => t.stop())); return; }
+    layout = mode;
+    const got = [];
+    for (const p of picks) {
+      try { got.push(await capture(p.src, p.w, p.h)); } catch (e) { if (!got.length) { report(); try { conn.send({ fail: 'capture', msg: String(e && e.message || e) }); } catch (x) { } window.api.vdisplaysStop(); return; } }
+    }
+    if (my !== sharing) { got.forEach(s => s.getTracks().forEach(t => t.stop())); window.api.vdisplaysStop(); return; }
     streams = got;
+    const rate = mode === 'ultra' ? 16e6 : mode === 'triple' ? 7e6 : 10e6;
     streams.forEach((s, i) => {
-      const call = pres.call(conn.peer, s, i ? { metadata: { slot: 1 } } : undefined);
+      const call = pres.call(conn.peer, s, { metadata: { slot: i, layout: mode, n: streams.length } });
       calls.push(call);
       const pc = call.peerConnection;
-      if (pc) pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') boost(pc); });
+      if (pc) pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') boost(pc, rate); });
       s.getVideoTracks()[0].addEventListener('ended', () => { if (streams.includes(s)) stopShare(); });
     });
-    st.sharing = true; st.error = ''; report();
-    try { conn.send({ sharing: true, screens: streams.length }); } catch (e) { }
+    st.sharing = true; st.layout = LNAME[mode]; st.error = ''; report();
+    try { conn.send({ sharing: true, screens: streams.length, layout: mode }); } catch (e) { }
   }
   function stopStreams() {
     for (const c of calls) try { c.close(); } catch (e) { }
     calls = [];
     for (const s of streams) s.getTracks().forEach(t => t.stop());
     streams = [];
+    if (layout !== 'mirror') { layout = 'mirror'; try { window.api.vdisplaysStop(); } catch (e) { } }
   }
   function stopShare(gone) {
     sharing++;
