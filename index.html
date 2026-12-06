@@ -101,7 +101,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
 <div id="aihud" hidden></div>
 <button id="dbgToggle" type="button" hidden>テスト</button>
 <div id="debug" hidden>
-  <div style="font-size:11px;opacity:.6">版 2026-12-05o</div>
+  <div style="font-size:11px;opacity:.6">版 2026-12-05l</div>
   <div id="dbgStat"></div>
   <div class="grp"><button type="button" data-dbg="pf_mode" class="wide" id="dbgPfMode">軽量化：自動</button></div>
   <div class="grp"><button type="button" data-dbg="pf_girls">女の子を消す</button><button type="button" data-dbg="pf_peds">外の人を消す</button><button type="button" data-dbg="pf_lights">照明を1つに</button></div>
@@ -181,7 +181,7 @@ button.wsb:hover{background:rgba(57,255,158,.22)}button.wsb:focus-visible,.wslin
     <div class="row" id="seamrow" hidden><label class="wsrem"><input type="checkbox" id="seam" checked> ラウンジとパススルー（現実の部屋）を、VR の中でいつでも切り替えられるようにする（少し重くなります。外すと「VRで入る」が一番軽い表示になります）</label></div>
     <div class="row" id="xlrow" hidden><label class="wsrem"><input type="checkbox" id="xlchk" checked> パソコンの画面を高画質レイヤーで表示する（Quest の表示機能に映像を直接渡すので、文字がくっきりして軽くなります。表示がおかしいときは外してください）</label></div>
     <div class="hint">PC・スマホ：ドラッグで見回し、光るパネルをクリック／タップ。<br>VR：コントローラーで指してトリガー。座ったままで楽しめます。</div>
-    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05o</div>
+    <div class="hint" style="text-align:right;opacity:.55;margin-top:6px">版 2026-12-05l</div>
   </div>
 </section>
 
@@ -819,7 +819,7 @@ function makeBartender(o){
     return {sh,el,wr};
   }
   const R=arm(-1),L=arm(1); // R = her right (local -x)
-  const glass=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.1,20,1,true),new THREE.MeshStandardMaterial({color:0xdfefff,transparent:true,opacity:.12,roughness:.05,side:THREE.DoubleSide,depthWrite:false}));
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.1,20,1,true),new THREE.MeshStandardMaterial({color:0xdfefff,transparent:true,opacity:.3,roughness:.05,side:THREE.DoubleSide,depthWrite:false}));
   glass.position.set(0,-.07,.04);R.wr.add(glass);
   const cloth=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:0xf2efe8,roughness:.95}));cloth.scale.set(.035,.03,.025);cloth.position.set(0,-.08,.03);L.wr.add(cloth);
   // ---- head
@@ -2390,7 +2390,7 @@ function thunder(){{const pc=presentChars();setFocus(pc.length?pick(pc):'yui');}
     caption(staffName()+'「'+line+'」',6);addMemory('thunder','雷が鳴った夜');if(lv>=3)addLove(1);},1300);}
 function updateRomance3(dt){
   updateEnvelope();
-  {const evt=robots.some(r=>r.inEvent&&r.inEvent()),s2=SPACES[space].seats[seatIdx];const ok=!evt&&!reader.visible&&!(s2&&s2.entry),want=ok&&(WORK.on?!WORK.hidePanel:!MENU.hidden); /* while working only WORK.hidePanel decides (MENU.hidden starts true, so it used to hide both the menu and its button) */if(panel.visible!==want){panel.visible=want;if(!want)setHover(null);}
+  {const evt=robots.some(r=>r.inEvent&&r.inEvent()),s2=SPACES[space].seats[seatIdx];const ok=!evt&&!reader.visible&&!(s2&&s2.entry),want=ok&&!MENU.hidden&&!(WORK.on&&WORK.hidePanel);if(panel.visible!==want){panel.visible=want;if(!want)setHover(null);}
    menuMini.mesh.visible=ok&&active&&(WORK.on?WORK.hidePanel:MENU.hidden);}
   if(thunderFlash>0){thunderFlash=Math.max(0,thunderFlash-dt*2.2);}
   hemi.intensity=hemiBase+DAY.hemi+(SB.vrLite?(space==='cafe'?.16:.1):0)+thunderFlash*thunderFlash*(space==='cafe'?1.1:1.6); // VR uses fewer lamps: more soft room light makes up for it
@@ -2505,7 +2505,7 @@ function updateVRPointers(){
   const vis=hoverables.filter(visDeep);const used=new Set();
   for(const c of controllers){
     tmpM.identity().extractRotation(c.matrixWorld);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
-    const hits=ray.intersectObjects(vis,false);hits.sort((p,q)=>(q.object.renderOrder-p.object.renderOrder)||(p.distance-q.distance)); /* what is drawn on top is what gets pointed at */const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
+    const hits=ray.intersectObjects(vis,false);const b=hits.length?hits[0].object.userData.btn:null;if(b&&hits[0].uv)b.hitU=hits[0].uv.x;if(b&&b.slider&&c.userData.sel)b.onSelect();
     c.userData.line.scale.z=hits.length?hits[0].distance:1.5;c.userData.dot.visible=!!hits.length;if(hits.length)c.userData.dot.position.copy(hits[0].point);
     if(c.userData.hover!==b){if(c.userData.hover&&!used.has(c.userData.hover)){c.userData.hover.hover=false;c.userData.hover.redraw();}c.userData.hover=b;if(b){b.hover=true;b.redraw();}}
     if(b)used.add(b);
@@ -2554,7 +2554,7 @@ $('arbtn').addEventListener('click',async()=>{
     const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:XR_OPT()});
     renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);xrMode='ar';window.__xrAR=true;layoutMenu();
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);
-    enter('cafe',SPACES.cafe.spawn);if(!WORK.on)toggleWork();wsHole.visible=true;wsRecenter(); /* work mode: start seated at the counter */
+    enter('cafe');if(!WORK.on)toggleWork();wsHole.visible=true;wsRecenter();
     s.addEventListener('end',()=>{xrMode='vr';window.__xrAR=false;wsHole.visible=false;WORK.calib=false;layoutMenu();camera.position.set(0,SPACES[space].seats[seatIdx].eye||1.32,0);for(const c of controllers)c.userData.dot.visible=false;wsLayout();});
   }catch(e){$('vrstatus').textContent='作業モードで開始できませんでした（'+e.message+'）';}
 });
@@ -2658,20 +2658,6 @@ function wsSetStatus(t){WORK.status=t;if(!WORK.live)wsDrawPh();wsUpdateMenu();}
 function wsUpdateMenu(){const st=$('wsstat');if(st)st.textContent=WORK.status;const h=$('wshelp');if(h)h.hidden=!WORK.peer;}
 wsVideo.addEventListener('resize',wsLayout);wsVideo.addEventListener('loadedmetadata',wsLayout);
 const wsBoost=pc=>{try{for(const s of pc.getSenders()){if(!s.track||s.track.kind!=='video')continue;const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';s.setParameters(p).catch(()=>{});}}catch(e){}};
-// receiving side: play frames as soon as they arrive (smaller jitter buffer = less mouse/scroll lag)
-function wsLowLatency(call){const pc=call&&call.peerConnection;if(!pc)return;try{for(const r of pc.getReceivers()){if(!r.track||r.track.kind!=='video')continue;try{r.jitterBufferTarget=0;}catch(e){}try{r.playoutDelayHint=0;}catch(e){}}}catch(e){}}
-// what actually arrives from the Mac: fps, size, Mbps and the route (直結 = same Wi-Fi direct / 中継 = via a relay server on the internet).
-// Shown after the Mac's name in the status pill, and kept in window.__wsQ for the console.
-function wsQualityWatch(call){clearInterval(WORK.qT);WORK.q='';let prev=null;
-  WORK.qT=setInterval(async()=>{const pc=call&&call.peerConnection;if(WORK.call!==call||!WORK.live||!pc){clearInterval(WORK.qT);WORK.q='';return;}
-    try{const st=await pc.getStats();let inb=null,pair=null;const by={};st.forEach(r=>{by[r.id]=r;if(r.type==='inbound-rtp'&&(r.kind||r.mediaType)==='video')inb=r;if(r.type==='candidate-pair'&&(r.nominated||r.selected)&&r.state==='succeeded')pair=r;});
-      if(!inb)return;const now=inb.timestamp,b=inb.bytesReceived||0,f=inb.framesDecoded||0;let fps=inb.framesPerSecond,mbps=0;
-      if(prev){const dt=(now-prev.t)/1000;if(dt>0){mbps=(b-prev.b)*8/dt/1e6;if(fps==null)fps=(f-prev.f)/dt;}}prev={t:now,b,f};
-      const lc=pair&&by[pair.localCandidateId],rc=pair&&by[pair.remoteCandidateId],relay=(lc&&lc.candidateType==='relay')||(rc&&rc.candidateType==='relay');
-      const route=pair?(relay?'中継':'直結'):'?',rtt=pair&&pair.currentRoundTripTime!=null?Math.round(pair.currentRoundTripTime*1000):null;
-      WORK.q=(fps!=null?Math.round(fps)+'fps':'')+(inb.frameWidth?' '+inb.frameWidth+'×'+inb.frameHeight:'')+(mbps?' '+mbps.toFixed(1)+'Mbps':'')+' '+route+(rtt!=null?' '+rtt+'ms':'');
-      window.__wsQ={fps,w:inb.frameWidth,h:inb.frameHeight,mbps,route,rtt,local:lc&&lc.candidateType,remote:rc&&rc.candidateType,proto:lc&&lc.protocol,dropped:inb.framesDropped,decoder:inb.decoderImplementation,jitterMs:inb.jitterBufferEmittedCount?Math.round(inb.jitterBufferDelay/inb.jitterBufferEmittedCount*1000):null};
-      if(typeof macRedraw==='function')macRedraw();if(typeof SM!=='undefined'&&SM.open)smLayout();}catch(e){}},2000);}
 let wsRetry=null;
 async function wsStart(){
   if(WORK.peer&&!WORK.peer.destroyed)return;clearTimeout(wsRetry);
@@ -2682,7 +2668,7 @@ async function wsStart(){
   p.on('connection',conn=>{WORK.conn=conn;conn.on('open',()=>conn.send({hi:'lounge'}));conn.on('data',async d=>{if(d&&d.challenge&&crypto.subtle){try{conn.send({auth:await wsHmac(WS_SAVE.remote?WS_SAVE.rpass:WORK.code,String(d.challenge))});}catch(e){}return;}if(d&&d.bye){if(d.slot===1){WORK.live2=false;ws2Layout();return;}WORK.live=false;WORK.live2=false;WORK.live3=false;ws2Layout();wsRefresh();wsSetStatus('待機中：パソコン側で共有が止まりました');}});});
   p.on('call',call=>{if(call.metadata&&call.metadata.slot===1){wsCall2(call);return;}if(call.metadata&&call.metadata.slot===2){wsCall3(call);return;}
     WORK.layout=(call.metadata&&call.metadata.layout)||'mirror';if(WORK.call&&WORK.call!==call)try{WORK.call.close();}catch(e){}WORK.call=call;call.answer();
-    call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsLowLatency(call);wsQualityWatch(call);wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
+    call.on('stream',s=>{wsVideo.srcObject=s;wsVideo.play().catch(()=>{});WORK.live=true;wsRefresh();wsSetStatus('接続中：パソコンの画面を受信しています');
       const tr=s.getVideoTracks()[0];if(tr)tr.addEventListener('ended',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});
       if(!WORK.on&&active)toggleWork();MAC.wait=false;if(MAC.place){MAC.place=false;macPlaceScreen();}macRedraw();});
     call.on('close',()=>{if(WORK.call===call){WORK.live=false;wsRefresh();wsSetStatus('待機中：パソコンからの接続を待っています');}});});
@@ -2740,7 +2726,7 @@ function wsPubIP(){return new Promise(res=>{let done=false,pc;const fin=v=>{if(d
     pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>fin(null));}catch(e){fin(null);}setTimeout(()=>fin(null),6000);});}
 function macSay(t){MAC.msg=t;const el=$('macstat');if(el)el.textContent=t;macRedraw();}
 function macStatusText(){if(MAC.msg&&MAC.pairing)return MAC.msg;if(!macPaired())return 'Mac とまだペアリングしていません（下の「ペアリング」を押してください）';
-  if(WORK.live)return (MAC.name||'Mac')+' の画面を表示しています'+(WORK.q?'（'+WORK.q+'）':'');if(MAC.wait)return (MAC.name||'Mac')+' につないでいます…';
+  if(WORK.live)return (MAC.name||'Mac')+' の画面を表示しています';if(MAC.wait)return (MAC.name||'Mac')+' につないでいます…';
   if(MAC.ready)return (MAC.name||'Mac')+' が見つかりました。Mac の方を見ると「Connect」が出ます';return (WS_SAVE.mac.name||'Mac')+' を探しています…（Mac で Amayadori Share を起動してください）';}
 async function macPair(){if(MAC.pairing)return;if(!window.Peer||!crypto.subtle){macSay('この環境ではペアリングできません');return;}
   MAC.pairing=true;macSay('同じ Wi-Fi の Mac を探しています…');let p=null,timer=null,over=false;
@@ -2778,7 +2764,7 @@ function macStop(){try{if(MAC.conn&&MAC.conn.open)MAC.conn.send({stop:true});}ca
 // where the Mac is: just behind and above the keyboard (the spot set with 「手元の窓を合わせる」 / 「Mac の位置を合わせる」)
 const _mk=new V3(),_mc=new V3(),_mf=new V3(),_md=new V3(),_mq=new THREE.Quaternion();
 function macKeyboard(out){const D=Object.assign(WS_DEF(),WS_SAVE);out.set(D.hx,D.hy-.13,D.hz);rig.updateMatrixWorld();return rig.localToWorld(out);}
-function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.16;out.z+=dz/l*.16;out.y+=.245;return out;} // just above the top edge of the laptop's screen
+function macTarget(out){macKeyboard(out);const c=camera.getWorldPosition(_mc),dx=out.x-c.x,dz=out.z-c.z,l=Math.hypot(dx,dz)||1;out.x+=dx/l*.14;out.z+=dz/l*.14;out.y+=.24;return out;}
 function macPlaceScreen(){const ultra=WORK.layout==='ultra',kb=macKeyboard(new V3()),c=camera.getWorldPosition(new V3()),dx=kb.x-c.x,dz=kb.z-c.z,l=Math.max(.2,Math.hypot(dx,dz)),dist=ultra?Math.max(2.2,l+1.4):Math.max(.7,l+.32);
   const vw=wsVideo.videoWidth,vh=wsVideo.videoHeight,h=wsMainW()*(vw&&vh?vh/vw:ultra?1440/5120:10/16);
   wsGroup.position.set(c.x+dx/l*dist,Math.min(c.y+.05,kb.y+.12+h/2),c.z+dz/l*dist);wsFaceEye();wsFreeze();wsLayout();if(window.__wsh)ws2Layout();}
@@ -2792,14 +2778,8 @@ function macSetScale(k){WS_SAVE.uScale=k;wsSaveNow();macRedraw();if(WORK.live&&M
 function macSetMode(m){if(!MAC_MODES.some(x=>x[0]===m))return;WS_SAVE.macMode=m;wsSaveNow();const sel=$('macmode');if(sel)sel.value=m;macModeBtns.forEach(b=>b.redraw());macRedraw();
   if(WORK.live&&MAC.conn&&MAC.conn.open&&MAC.ready)macConnect();}
 const macModeDraw=(m,label)=>(g,W,H,hov)=>{const on=macMode()===m;glass(g,W,H,H/2,hov||on,on?'#7ae0ff':'#98a0bd');glassText(g,label,W/2,H/2,H*.38,on?700:500,on?'#ffffff':'rgba(255,255,255,.75)','center');};
-/* Connect (like Vision Pro): a small pill with a close button, just above the Mac's own screen; nothing else on it */
-const macPillBg=(g,W,H,hov)=>{rrPath(g,1,1,W-2,H-2,H/2);g.fillStyle=hov?'rgba(120,122,132,.82)':'rgba(58,58,66,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=Math.max(1,H*.03);g.stroke();}; /* Vision Pro's dark glass */
-const macBtn=makeButton(.076,.021,(g,W,H,hov)=>{macPillBg(g,W,H,hov);const t=MAC.wait?'接続中…':'Connect',fs=H*.5;g.font=`600 ${fs}px ${JPFONT}`;const tw=g.measureText(t).width,iw=H*.62,x0=(W-(iw+H*.22+tw))/2,cy=H/2;
-  g.strokeStyle='#ffffff';g.lineWidth=H*.06;g.lineJoin='round';rrPath(g,x0+iw*.12,cy-iw*.32,iw*.76,iw*.5,iw*.06);g.stroke(); /* laptop icon */
-  g.beginPath();g.moveTo(x0,cy+iw*.3);g.lineTo(x0+iw,cy+iw*.3);g.stroke();glassText(g,t,x0+iw+H*.22,cy,fs,600,'#ffffff','left');},()=>macConnect());
-const macX=makeButton(.021,.021,(g,W,H,hov)=>{macPillBg(g,W,H,hov);g.strokeStyle='#ffffff';g.lineWidth=H*.08;g.lineCap='round';const r=H*.2;g.beginPath();g.moveTo(W/2-r,H/2-r);g.lineTo(W/2+r,H/2+r);g.moveTo(W/2+r,H/2-r);g.lineTo(W/2-r,H/2+r);g.stroke();},()=>{MAC.noAsk=true;MAC.noAskT=0;});
-for(const b of [macBtn,macX]){b.c.width*=4;b.c.height*=4;b.redraw();} /* small on the Mac, so drawn densely: crisp text */
-macX.mesh.position.set(-.076/2-.006-.021/2,0,0);macBtn.mesh.add(macX.mesh);
+const macBtn=makeButton(.24,.095,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,MAC.wait?'接続中…':'Connect',W/2,H*.4,H*.34,700,'#ffffff','center');
+  glassText(g,(MAC.name||'Mac')+' ・ '+macModeName(),W/2,H*.74,H*.16,500,'rgba(235,245,255,.85)','center');},()=>macConnect());
 macBtn.mesh.visible=false;macBtn.mesh.userData.noFreeze=true;scene.add(macBtn.mesh);
 MAC_MODES.forEach(([m,l])=>{const b=makeButton(.105,.042,macModeDraw(m,l),()=>macSetMode(m));b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);macModeBtns.push(b);});
 {const b=makeButton(.105,.042,wsSmallDraw('切断','#ff7ab6'),()=>macStop());b.show=()=>MAC.ready&&WORK.live;wsBar.add(b.mesh);wsBtns.push(b);}
@@ -2809,9 +2789,8 @@ function macTick(dt){MAC.pollT-=dt;if(MAC.pollT<=0){MAC.pollT=1;macPoll();}
   let show=false;const xr=renderer.xr.isPresenting;
   if(xr&&MAC.ready&&!WORK.live&&!WORK.calib&&(LIGHT.on||active)){macTarget(_mk);const c=camera.getWorldPosition(_mc);_mf.set(0,0,-1).applyQuaternion(camera.getWorldQuaternion(_mq));
     _md.copy(_mk).sub(c).normalize();const ang=Math.acos(clamp(_mf.dot(_md),-1,1));show=MAC.wait||ang<(MAC.gaze?.6:.42);} // looking at the Mac (with a little hysteresis)
-  if(MAC.noAsk){if(!show&&(MAC.noAskT+=dt)>1.5)MAC.noAsk=false;else if(show)MAC.noAskT=0;show=show&&MAC.wait;} // closed with ×: back after looking away for a moment
   MAC.gaze=show;MAC.a+=((show?1:0)-MAC.a)*Math.min(1,dt*7);const m=macBtn.mesh;m.visible=MAC.a>.03;
-  if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;macX.mesh.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
+  if(m.visible){m.position.copy(_mk);m.lookAt(camera.getWorldPosition(_mc));m.material.opacity=MAC.a;m.scale.setScalar(.85+.15*MAC.a);}}
 /* ---------- 画面だけモード: the real room (passthrough) with only the Mac screen(s) floating; nothing of the lounge is drawn or updated ---------- */
 const ltBar=new THREE.Group();ltBar.visible=false;ltBar.userData.noFreeze=true;scene.add(ltBar);
 const ltStat=makeButton(.5,.058,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#7ae0ff');glassText(g,'⋯',W-H*.55,H/2,H*.4,700,'#ffffff','center');let t=capT>0&&captionText?captionText:macStatusText();g.font=`500 ${H*.28}px ${JPFONT}`;
@@ -2912,7 +2891,7 @@ function toPassthrough(){if(!xrIsAR()||LIGHT.on||fade||TR.on)return;
 function toLounge(sp){if(!LIGHT.on||fade||TR.on)return;sp=sp||(LIGHT.resume&&LIGHT.resume.space)||'cafe';
   LIGHT.go=()=>{trStart('lounge',null); /* starts fully erased: still all room this frame, then the lounge opens up */const r=LIGHT.resume;ltRestore();
     if(r&&r.space===sp){wsCarryBegin();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);active=true;wsCarryEnd();}
-    else{enter(sp,SPACES[sp].spawn);fade=null;blackout.material.opacity=0;} // from passthrough: start seated at the counter, not at the door (applySeat carries the screens; no fade-to-black: the wipe does it)
+    else{enter(sp);fade=null;blackout.material.opacity=0;} // (applySeat carries the screens; no fade-to-black: the wipe does it)
     LIGHT.resume=null;WORK.hidePanel=true;WORK.t=0;WORK.nextServe=rand(1500,2100);WORK.nextRest=3000;
     wsHole.visible=WORK.on&&(xrMode==='ar'||PT.on);layoutMenu();wsRefresh();syncMenuBtn();};}
 renderer.xr.addEventListener('sessionend',()=>{TR.on=false;TR.done=null;trSphere.visible=trRim.visible=false;if(!LIGHT.on)return;if(WORK.live)macStop();ltRestore();rig.position.copy(LIGHT.rig.p);rig.rotation.copy(LIGHT.rig.r);LIGHT.resume=null;
@@ -2929,9 +2908,7 @@ const smGroup=new THREE.Group();smGroup.visible=false;smGroup.userData.noFreeze=
 const smCv=document.createElement('canvas'),smTex=new THREE.CanvasTexture(smCv);const smBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:smTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));smBg.renderOrder=29;smBg.position.z=-.002;smGroup.add(smBg);
 const smItem=(label,fn,sel,show,accent)=>{const b=makeButton(.12,.04,(g,W,H,hov)=>{const on=!!(sel&&sel());glass(g,W,H,H/2,hov||on,on?'#7ae0ff':(accent||'#98a0bd'));glassText(g,typeof label==='function'?label():label,W/2,H/2,H*.38,on?700:500,'#ffffff','center');},()=>{smClose();fn();});b.show=show||(()=>true);smGroup.add(b.mesh);return b;};
 const smTitle=t=>{const b=makeButton(.09,.04,(g,W,H)=>{g.clearRect(0,0,W,H);glassText(g,t,W-4,H/2,H*.34,500,'rgba(220,230,255,.65)','right');},null);smGroup.add(b.mesh);return b;};
-const smInfo=fn=>smItem(()=>fn(window.__wsQ||{})||'—',()=>{},null,()=>WORK.live); /* read-only: the connection numbers from wsQualityWatch */
 const SM_ROWS=[
-  {title:smTitle('回線'),show:()=>WORK.live&&!!window.__wsQ,items:[smInfo(q=>q.fps!=null?Math.round(q.fps)+' fps':''),smInfo(q=>q.w?q.w+'×'+q.h:''),smInfo(q=>q.mbps?q.mbps.toFixed(1)+' Mbps':''),smInfo(q=>q.route?q.route+(q.rtt!=null?' '+q.rtt+'ms':''):'')]},
   {title:smTitle('映し方'),show:()=>MAC.ready,items:MAC_MODES.map(([m,l])=>smItem(l,()=>macSetMode(m),()=>macMode()===m))},
   {title:smTitle('文字'),show:()=>MAC.ready&&macMode()==='ultra',items:[[1,'小（広い）'],[1.5,'中'],[2,'大']].map(([k,l])=>smItem(l,()=>macSetScale(k),()=>macScale()===k))},
   {title:smTitle(''),show:()=>true,items:[smItem('正面へ',()=>centerAll(),null,()=>renderer.xr.isPresenting),
@@ -2954,22 +2931,11 @@ function smTick(){if(!SM.open)return;const a=SM.anchor;if(!a||!visDeep(a)){smClo
 const scrPill=makeButton(.24,.042,(g,W,H,hov)=>{glass(g,W,H,H/2,hov,'#ffffff');const n=WORK.live&&MAC.ready&&MAC.name?MAC.name:'パソコンの画面';
   let t=n;g.font=`600 ${H*.4}px ${JPFONT}`;while(g.measureText(t+'…  ›').width>W-H*.8&&t.length>2)t=t.slice(0,-1);glassText(g,(t===n?t:t+'…')+'  ›',W/2,H/2,H*.4,600,'#ffffff','center');},()=>smToggle(scrPill.mesh,-1));
 wsGroup.add(scrPill.mesh);window.__scrPill=scrPill;if(window.__wsh)wsLayout();
-/* ---------- environment button (like Vision Pro's side tab bar): one see-through round button floats on its own to the left of the PC screens; pressing it opens the round pictures of the real room / the lounges ---------- */
-const EVB={key:'',W:.1,IH:.108,B:.066,open:false};
+/* ---------- environment bar (like Vision Pro's side tab bar): floats on its own to the left of the screens; round bubbles switch the real room <-> the lounge ---------- */
+const EVB={key:'',W:.12,IH:.125};
 const envGroup=new THREE.Group();envGroup.visible=false;envGroup.userData.noFreeze=true;scene.add(envGroup);
 const envCv=document.createElement('canvas'),envTex=new THREE.CanvasTexture(envCv);
-const envBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:envTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));envBg.renderOrder=30;envBg.position.z=-.002;
-const envPop=new THREE.Group();envPop.visible=false;envGroup.add(envPop);envPop.add(envBg); /* the choices: opened by the button */
-/* the button's picture: a mountain landscape with a moon, in white on dark glass */
-const envIcon=makeButton(EVB.B,EVB.B,(g,W,H,hov)=>{const cx=W/2,cy=H/2,r=W/2-2,on=EVB.open;g.beginPath();g.arc(cx,cy,r,0,7);g.fillStyle=on?'rgba(255,255,255,.34)':hov?'rgba(90,92,104,.72)':'rgba(40,40,50,.5)';g.fill();
-  g.lineWidth=Math.max(1.5,W*.02);g.strokeStyle=`rgba(255,255,255,${on||hov?.55:.25})`;g.stroke();
-  const k=r*.56,base=cy+k*.62,tri=(x1,px,py,x2,a)=>{g.fillStyle=`rgba(255,255,255,${a})`;g.beginPath();g.moveTo(x1,base);g.lineTo(px,py);g.lineTo(x2,base);g.closePath();g.fill();};g.lineJoin='round';
-  tri(cx-k*.15,cx+k*.42,cy-k*.32,cx+k*1.02,.55); /* the far peak */
-  tri(cx-k*1.02,cx-k*.3,cy-k*.72,cx+k*.5,.97); /* the near peak */
-  g.strokeStyle=on?'rgba(150,150,160,.9)':'rgba(40,40,50,.85)';g.lineWidth=k*.09;g.lineCap='round';g.beginPath();g.moveTo(cx-k*.56,cy-k*.33);g.lineTo(cx-k*.4,cy-k*.22);g.lineTo(cx-k*.28,cy-k*.36);g.lineTo(cx-k*.14,cy-k*.24);g.lineTo(cx-k*.05,cy-k*.33);g.stroke(); /* snow line */
-  g.fillStyle='rgba(255,255,255,.95)';g.beginPath();g.arc(cx+k*.62,cy-k*.72,k*.17,0,7);g.fill(); /* moon */
-  },()=>{EVB.open=!EVB.open;envIcon.redraw();});
-envIcon.c.width*=4;envIcon.c.height*=4;envIcon.redraw();envIcon.mesh.renderOrder=31;envGroup.add(envIcon.mesh);
+const envBg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:envTex,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));envBg.renderOrder=29;envBg.position.z=-.002;envGroup.add(envBg);
 const envCur=()=>LIGHT.on?'pt':space;
 function envSwitch(id){if(id==='pt'){if(!LIGHT.on)toPassthrough();}else if(LIGHT.on)toLounge(id);else if(space!==id)goSpace(id);}
 function envGo(id){EVB.want=id;EVB.wantT=performance.now();envSwitch(id);} // a press during a fade / wipe is kept and done right after it
@@ -2988,24 +2954,25 @@ const ENV_ITEMS=[['pt','パススルー'],['cafe','カフェ'],['bar','バー']]
   const b=makeButton(EVB.W*.92,EVB.IH*.96,(g,W,H,hov)=>{const cur=envCur()===id,r=W*.36,cx=W/2,cy=W*.43;
     g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();envArt(g,id,cx,cy,r);if(hov&&!cur){g.fillStyle='rgba(255,255,255,.14)';g.fillRect(0,0,W,H);}g.restore();
     g.beginPath();g.arc(cx,cy,r+(cur?W*.03:1),0,7);g.lineWidth=cur?W*.035:Math.max(1.5,W*.012);g.strokeStyle=cur?'#ffffff':`rgba(255,255,255,${hov?.75:.28})`;g.stroke();
-    glassText(g,label,cx,H*.885,H*.15,cur?700:500,cur?'#ffffff':'rgba(235,240,255,.82)','center');},()=>{envGo(id);EVB.open=false;envIcon.redraw();});
+    glassText(g,label,cx,H*.885,H*.15,cur?700:500,cur?'#ffffff':'rgba(235,240,255,.82)','center');},()=>envGo(id));
   b.c.width*=2;b.c.height*=2;b.redraw(); /* twice the usual canvas density: small round pictures and labels stay crisp */
-  b.mesh.renderOrder=31;b.id=id;b.__label=label;b.mesh.position.set((i-1)*EVB.W,0,0); /* over the other floating panels, and picked first */envPop.add(b.mesh);return b;});
-{const W=ENV_ITEMS.length*EVB.W+.016,H=EVB.IH+.016;envBg.scale.set(W,H,1);envPop.position.set(EVB.B/2+.012+W/2,0,.02);envCv.width=Math.round(W*1400);envCv.height=Math.round(H*1400);const g=envCv.getContext('2d'),cw=envCv.width,ch=envCv.height; /* opens to the right, a little in front of the screen */
-  rrPath(g,2,2,cw-4,ch-4,ch*.3);g.fillStyle='rgba(16,13,26,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=2;g.stroke();envTex.needsUpdate=true;}
+  b.id=id;b.__label=label;b.mesh.position.set(0,(1-i)*EVB.IH,0);envGroup.add(b.mesh);return b;});
+{const W=EVB.W+.016,H=ENV_ITEMS.length*EVB.IH+.016;envBg.scale.set(W,H,1);envCv.width=Math.round(W*1400);envCv.height=Math.round(H*1400);const g=envCv.getContext('2d'),cw=envCv.width,ch=envCv.height;
+  rrPath(g,2,2,cw-4,ch-4,cw/2-2);g.fillStyle='rgba(16,13,26,.72)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=2;g.stroke();envTex.needsUpdate=true;}
 const _evC=new V3(),_evE=new V3(),_evD=new V3(),_evR=new V3(),_evQ=new THREE.Quaternion(),_evT=new V3();
 function envTick(){const on=renderer.xr.isPresenting&&xrIsAR()&&!WORK.calib;let best=null,bx=Infinity;
   if(on){camera.getWorldPosition(_evC);_evR.set(1,0,0).applyQuaternion(camera.getWorldQuaternion(_evQ));
     for(const S of SCR){if(!S.g.visible||!visDeep(S.scr))continue;S.g.updateMatrixWorld(true);const w=S.scr.scale.x,R=S.curveR||0,ph=R?w/2/R:0;
       _evT.set(R?-R*Math.sin(ph):-w/2,0,R?R*(1-Math.cos(ph)):0);S.g.localToWorld(_evT);const x=_evT.clone().sub(_evC).dot(_evR);
       if(x<bx){bx=x;best=S;_evE.copy(_evT);_evD.set(R?-Math.cos(ph):-1,0,R?Math.sin(ph):0).transformDirection(S.g.matrixWorld);}}} // the screen edge furthest to the left, and the way out from it
-  if(!best||!WORK.live){if(envGroup.visible||EVB.open){envGroup.visible=false;EVB.open=false;envIcon.redraw();}return;} // only once a PC screen is up (not on the Connect step)
-  const u=best.ui||1;envGroup.position.copy(_evE).addScaledVector(_evD,(.03+EVB.B/2)*u);
-  envGroup.visible=true;envPop.visible=EVB.open;envGroup.scale.setScalar(u);envGroup.lookAt(_evC);
+  let u=1;if(best){u=best.ui||1;envGroup.position.copy(_evE).addScaledVector(_evD,(.035+EVB.W/2)*u);}
+  else if(on&&LIGHT.on&&visDeep(ltStat.mesh)){ltStat.mesh.updateMatrixWorld(true);envGroup.position.copy(ltStat.mesh.localToWorld(_evT.set(-.25-.03-EVB.W/2,-.029+(ENV_ITEMS.length*EVB.IH+.016)/2,0)));} // no screen yet: beside the room's status pill
+  else{envGroup.visible=false;return;}
+  envGroup.visible=true;envGroup.scale.setScalar(u);envGroup.lookAt(_evC);
   if(EVB.want){if(envCur()===EVB.want||performance.now()-EVB.wantT>8000)EVB.want=null;else if(!fade&&!TR.on)envSwitch(EVB.want);}
   const k=envCur();if(k!==EVB.key){EVB.key=k;for(const b of ENV_ITEMS)b.redraw();}
   for(const b of ENV_ITEMS){const t=b.hover?1.08:1;b.mesh.scale.setScalar(b.mesh.scale.x+(t-b.mesh.scale.x)*.3);}}
-window.__env={icon:envIcon,pop:envPop,dbg:()=>({fade:fade?fade.phase+fade.t.toFixed(2):null,tr:TR.on,want:EVB.want,space,light:LIGHT.on,act:active}),group:envGroup,items:ENV_ITEMS,go:envGo,cur:envCur};
+window.__env={dbg:()=>({fade:fade?fade.phase+fade.t.toFixed(2):null,tr:TR.on,want:EVB.want,space,light:LIGHT.on,act:active}),group:envGroup,items:ENV_ITEMS,go:envGo,cur:envCur};
 /* ---------- high-quality layers: each live screen is a Quest compositor layer under the 3D picture; the screen mesh cuts a hole to it ---------- */
 const XL={on:false,bind:null,sess:null,lay:[null,null,null],kind:['','',''],list:'',fail:0,dead:[]};
 const XL_DUMMY=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);XL_DUMMY.needsUpdate=true;
@@ -3020,7 +2987,7 @@ const _xlM=new THREE.Matrix4(),_xlI=new THREE.Matrix4(),_xlP=new V3(),_xlQ=new T
 function xlTick(){if(!XL.on||!XL.sess)return;const space=renderer.xr.getReferenceSpace();if(!space)return;const proj=renderer.xr.getBaseLayer();
   rig.updateMatrixWorld(true);const inv=_xlI.copy(rig.matrixWorld).invert();let list='';
   for(const S of SCR){const i=S.idx,v=XL_VID()[i],want=XL_LIVE(i)&&v.videoWidth>0&&visDeep(S.scr)&&XL.fail<3;
-    const kind=want?(S.curveR?(window.__xlCyl===true?'cyl':''):'quad'):''; /* the curved wide screen (5120 px wide) is drawn in WebGL: on Quest its media layer stays empty and the screen vanished; __xlCyl=true to try it */let L=XL.lay[i];
+    const kind=want?(S.curveR?(window.__xlCyl!==false?'cyl':''):'quad'):''; /* the curved wide screen is drawn in WebGL: the cylinder media layer stayed empty on Quest */let L=XL.lay[i];
     S.g.updateMatrixWorld(true);const w=S.scr.scale.x,h=S.scr.scale.y,R=S.curveR||0;
     _xlM.multiplyMatrices(inv,S.scr.matrixWorld).decompose(_xlP,_xlQ,_xlS);if(R)_xlP.add(_xlO.set(0,0,R).applyQuaternion(_xlQ)); // a cylinder's transform is its axis
     const now=performance.now(),k=S._xk||(S._xk={p:new V3(),q:new THREE.Quaternion(),w:0,h:0,t:0});
@@ -3052,11 +3019,11 @@ $('macmode').value=macMode();$('macmode').addEventListener('change',e=>macSetMod
 if(macPaired())macSay('ペアリング済み：'+WS_SAVE.mac.name);
 
 /* ---------- arrival ---------- */
-function enter(sp,seatI){ // seatI: start already seated there (skips the door greeting)
+function enter(sp){
   audio.init();active=true;kissDone=false;lapDone=false;sessionT=0;invitedThisVisit=false;nextThunder=rand(240,480);$('menu').hidden=true;
   const flat=!renderer.xr.isPresenting;$('home').hidden=!flat;$('tip').hidden=!flat;$('dbgToggle').hidden=!flat;$('menuToggle').hidden=!flat;syncMenuBtn();aiSyncUI();
-  for(const r of robots)if(r.resetHome)r.resetHome();space=sp;const seated=seatI!=null&&SPACES[sp].seats[seatI]&&!SPACES[sp].seats[seatI].entry;seatIdx=seated?seatI:entryIdx(sp);if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
-  registerVisit();applySeat();if(seated)arrivalSequence(sp,true);else beginArrival(sp);
+  for(const r of robots)if(r.resetHome)r.resetHome();space=sp;seatIdx=entryIdx(sp);if(drinkObj){scene.remove(drinkObj);drinkObj=null;}
+  registerVisit();applySeat();beginArrival(sp);
   fade={t:0,phase:'in'};blackout.material.opacity=1;
 }
 document.querySelectorAll('.dest').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.space)));
@@ -4252,7 +4219,7 @@ function setupVRM(vrm,base,sp,charId){charId=charId||'yui';
           else{const want=Math.atan2(tmp.x,tmp.z),prev=bodyYaw;bodyYaw=lerpA(bodyYaw,want,Math.min(1,dt*4));turnAmt=Math.abs(wrap(bodyYaw-prev));
             const facing=Math.max(0,Math.cos(wrap(want-bodyYaw)));
             const nxt=queue[0],chain=nxt&&nxt.t==='walk';const ease=Math.min(1,a.e/.5)*(chain?1:Math.min(1,.35+dist/.45));
-            let step=Math.min(dist,.55*dt*ease*Math.max(.15,facing)); /* 0.55 m/s: back to the original pace (was 0.6325 = 1.15x) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
+            let step=Math.min(dist,.6325*dt*ease*Math.max(.15,facing)); /* 0.63 m/s (1.15x the original pace) */if(o.blocked(tmp)){step=0;a.blk=(a.blk||0)+dt;if(a.blk>1.8){done=true;}}g.position.addScaledVector(tmp.normalize(),step);stepDist=step;walking=1;}}
         else if(a.t==='turn'){const prev=bodyYaw;bodyYaw=lerpA(bodyYaw,a.yaw,Math.min(1,dt*3));turnAmt=Math.abs(wrap(bodyYaw-prev));walking=.5;if(Math.abs(wrap(a.yaw-bodyYaw))<.03){bodyYaw=a.yaw;done=true;}}
         else if(a.t==='wait'){if(a.look)lookAtPt=a.look;if(a.e>=a.d)done=true;}
         else if(a.t==='pose'){standPose=a.p;poseT=rand(8,16);done=true;}
@@ -4746,7 +4713,7 @@ function bumpVR(on){if(BUMPVR.on===on)return;BUMPVR.on=on;
 const GLASSVR={on:false,list:[]};
 function glassVR(on){if(GLASSVR.on===on)return;GLASSVR.on=on;
   if(on){const seen=new Set();scene.traverse(o=>{if(!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||seen.has(m)||!m.isMeshPhysicalMaterial||!(m.transmission>0))continue;seen.add(m);
-      GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.06;m.needsUpdate=true;}});} /* .14 -> .06: clearer glasses */
+      GLASSVR.list.push([m,m.transmission,m.transparent,m.opacity]);m.transmission=0;m.transparent=true;m.opacity=.14;m.needsUpdate=true;}});}
   else{for(const [m,t,tr,op] of GLASSVR.list){m.transmission=t;m.transparent=tr;m.opacity=op;m.needsUpdate=true;}}
   // the batching watcher remembers each object's opacity: tell it this change is intended, so the glasses stay in their merged batches
   const ch=new Set(GLASSVR.list.map(e=>e[0]));for(const it of SB.items)if(it.live&&(Array.isArray(it.mat)?it.mat:[it.mat]).some(m=>ch.has(m)))it.ms=sbMatState(it.o);
